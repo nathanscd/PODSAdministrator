@@ -529,3 +529,45 @@ def test_callback_endpoint_rejects_sensitive_query_string(main_module, monkeypat
 
     assert response.status == 400
     _assert_private(response)
+
+
+def test_callback_endpoint_wraps_oauth_errors_with_sanitized_400(main_module, monkeypatch):
+    def _raise(_fields, **_kwargs):
+        raise oauth.OAuthValidationError("synthetic_validation_failure")
+
+    monkeypatch.setattr(main_module.oauth, "handle_oauth_callback", _raise)
+    request = _Request(form={"code": SYNTHETIC_CODE, "state": "synthetic-state"})
+
+    response = main_module.sharepoint_oauth_callback(request)
+
+    assert response.status == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert "synthetic" not in response.body
+    _assert_private(response)
+
+
+def test_callback_endpoint_wraps_unexpected_errors_with_sanitized_500(
+    main_module, monkeypatch, caplog
+):
+    sentinel = "synthetic-secret-that-must-never-be-logged"
+
+    def _raise(_fields, **_kwargs):
+        raise RuntimeError(sentinel)
+
+    monkeypatch.setattr(main_module.oauth, "handle_oauth_callback", _raise)
+    request = _Request(form={"code": SYNTHETIC_CODE, "state": "synthetic-state"})
+
+    response = main_module.sharepoint_oauth_callback(request)
+
+    assert response.status == 500
+    assert response.json()["error"]["code"] == "internal"
+    assert sentinel not in response.body
+    _assert_private(response)
+    # Only allow-listed fields reach the log; the exception, form data and
+    # credentials are never interpolated into a message.
+    assert '"outcome":"internal"' in caplog.text
+    assert '"error_kind":"internal"' in caplog.text
+    assert '"status":500' in caplog.text
+    assert "request_id" in caplog.text
+    for token in (sentinel, "synthetic-authorization-code", "synthetic-state"):
+        assert token not in caplog.text

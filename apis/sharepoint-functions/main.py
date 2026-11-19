@@ -359,6 +359,18 @@ def sharepoint_oauth_callback(request: Any) -> Any:
         )
     try:
         form_fields = oauth.extract_form_fields(request)
-    except oauth.OAuthValidationError:
+        return oauth.handle_oauth_callback(form_fields)
+    except oauth.OAuthError:
         return responses.to_https_response(responses.private_error(ErrorKind.INVALID_REQUEST))
-    return oauth.handle_oauth_callback(form_fields)
+    except Exception:
+        request_id = uuid.uuid4().hex
+        logging_utils.log_event(
+            logger,
+            "sharepoint_oauth_callback",
+            endpoint="sharepoint_oauth_callback",
+            outcome="internal",
+            status=500,
+            error_kind="internal",
+            request_id=request_id,
+        )
+        return responses.to_https_response(responses.private_error(ErrorKind.INTERNAL))
