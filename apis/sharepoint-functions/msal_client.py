@@ -22,6 +22,15 @@ SHAREPOINT_SCOPES: tuple[str, ...] = (
 
 _AUTHORITY_BASE = "https://login.microsoftonline.com"
 _CACHE_ATTRIBUTE = "sharepoint_token_cache"
+# MSAL 1.39.0 adds these to every request itself and *rejects* them when the
+# caller passes them in (application.py::_decorate_scope). Keep the documented
+# SHAREPOINT_SCOPES constant intact, but strip reserved values on the wire.
+_RESERVED_SCOPES = frozenset({"openid", "profile", "offline_access"})
+
+
+def _request_scopes() -> list[str]:
+    """Return only the resource scopes MSAL accepts from the caller."""
+    return [scope for scope in SHAREPOINT_SCOPES if scope not in _RESERVED_SCOPES]
 
 
 def _authority(settings: config.SharePointSettings) -> str:
@@ -60,24 +69,24 @@ def build_confidential_client(
 def initiate_auth_code_flow(
     settings: config.SharePointSettings,
     state: str,
-    nonce: str,
 ) -> dict[str, object]:
     """Start Authorization Code + PKCE against the exact registered callback.
 
     ``response_mode="form_post"`` keeps the response out of the URL. MSAL owns
-    PKCE generation; the caller-supplied nonce is carried in the returned flow
-    so the consuming plan can persist and validate it without a new parameter
-    to MSAL (which does not accept one in this pinned version).
+    both PKCE and the OIDC nonce: it sends ``sha256(nonce)`` as the authorization
+    request's ``nonce`` and stores the *raw* nonce in ``flow["nonce"]``. The raw
+    value is returned untouched so the caller can derive the claim hash it will
+    validate on callback. Overwriting it would break MSAL's own redemption-time
+    nonce check (msal 1.39.0 ``oauth2cli/oidc.py``).
     """
     redirect_uri = settings.require_redirect_uri()
     client = build_confidential_client(settings)
     flow: dict[str, object] = client.initiate_auth_code_flow(
-        list(SHAREPOINT_SCOPES),
+        _request_scopes(),
         redirect_uri=redirect_uri,
         state=state,
         response_mode="form_post",
     )
-    flow["nonce"] = nonce
     return flow
 
 
@@ -112,7 +121,7 @@ def acquire_token_silent(
     """
     del settings  # intentionally unused; kept for the shared contract
     result: dict[str, object] = client.acquire_token_silent(
-        list(SHAREPOINT_SCOPES), account=None
+        _request_scopes(), account=None
     )
     return result
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import secrets
 import sys
 import types
 from dataclasses import replace
@@ -47,15 +48,20 @@ class _Request:
 class _FakeMsal:
     def __init__(self, auth_uri: str = AUTH_URL) -> None:
         self.auth_uri = auth_uri
-        self.calls: list[tuple[Any, str, str]] = []
+        self.calls: list[tuple[Any, str]] = []
+        self.nonces: list[str] = []
 
-    def initiate_auth_code_flow(self, settings: Any, state: str, nonce: str) -> dict[str, Any]:
-        self.calls.append((settings, state, nonce))
+    def initiate_auth_code_flow(self, settings: Any, state: str) -> dict[str, Any]:
+        self.calls.append((settings, state))
+        # Mirror msal 1.39.0: the library generates its own raw nonce and puts
+        # it in the flow; the caller supplies no nonce at all.
+        raw_nonce = secrets.token_urlsafe(16)
+        self.nonces.append(raw_nonce)
         return {
             "auth_uri": self.auth_uri,
             "state": state,
             "code_verifier": SYNTHETIC_CODE_VERIFIER,
-            "nonce": nonce,
+            "nonce": raw_nonce,
         }
 
 
@@ -167,12 +173,14 @@ def test_transaction_binds_uid_tenant_hashes_expiry_pkce_and_pending(fake_settin
     _start(_context(), store, msal, settings=fake_settings)
 
     assert len(store.transactions) == 1
-    state, nonce = msal.calls[0][1], msal.calls[0][2]
+    state, raw_nonce = msal.calls[0][1], msal.nonces[0]
     document = store.transactions[hashlib.sha256(state.encode()).hexdigest()]
     assert document["uid"] == "uid-start-1"
     assert document[sharepoint_store.TENANT_FIELD] == "company-start"
     assert document["stateHash"] == hashlib.sha256(state.encode()).hexdigest()
-    assert document["nonceHash"] == hashlib.sha256(nonce.encode()).hexdigest()
+    # MSAL's ID-token nonce claim is sha256(raw flow nonce); that is the hash
+    # persisted for the callback to compare against.
+    assert document["nonceHash"] == hashlib.sha256(raw_nonce.encode()).hexdigest()
     assert document["flow"]["code_verifier"] == SYNTHETIC_CODE_VERIFIER
     assert document["status"] == "pending"
     expires_at = datetime.fromisoformat(document["expiresAt"].replace("Z", "+00:00"))
@@ -186,13 +194,13 @@ def test_response_and_transaction_never_contain_sensitive_values(fake_settings):
     url = _start(_context(), store, msal, settings=fake_settings)
     document = next(iter(store.transactions.values()))
 
-    state, nonce = msal.calls[0][1], msal.calls[0][2]
-    # State, nonce and PKCE verifier exist only in the short-lived backend
-    # transaction (MSAL needs them to redeem). They never reach the URL.
+    state, raw_nonce = msal.calls[0][1], msal.nonces[0]
+    # State, MSAL's raw nonce and PKCE verifier exist only in the short-lived
+    # backend transaction (MSAL needs them to redeem). They never reach the URL.
     assert state in document["flow"].values()
-    assert nonce in document["flow"].values()
+    assert raw_nonce in document["flow"].values()
     assert state not in url
-    assert nonce not in url
+    assert raw_nonce not in url
     assert SYNTHETIC_CODE_VERIFIER in document["flow"].values()
     assert SYNTHETIC_CODE_VERIFIER not in url
     joined = url + json.dumps(document)

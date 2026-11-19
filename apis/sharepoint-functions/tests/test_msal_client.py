@@ -5,6 +5,7 @@ token, state, nonce, PKCE verifier or token cache is present in this file.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 import urllib.error
@@ -108,28 +109,87 @@ def test_build_client_uses_tenant_authority_and_secret_manager_value(
 
 
 def test_initiate_flow_uses_exact_redirect_and_form_post(fake_msal, fake_settings):
-    """D-01/D-03: exact callback, form_post and MSAL-owned PKCE metadata."""
+    """D-01/D-03: exact callback, form_post and MSAL-owned PKCE/nonce metadata."""
     app = FakeApp()
     app.flow_result = {
         "auth_uri": "https://login.microsoftonline.com/authorize",
         "state": "synthetic-state",
         "code_verifier": "synthetic-pkce-verifier",
+        "nonce": "synthetic-msal-raw-nonce",
     }
     fake_msal.ConfidentialClientApplication = lambda **kwargs: app
 
-    flow = msal_client.initiate_auth_code_flow(
-        fake_settings, state="synthetic-state", nonce="synthetic-nonce"
-    )
+    flow = msal_client.initiate_auth_code_flow(fake_settings, state="synthetic-state")
 
     scopes, kwargs = app.initiate_calls[0]
-    assert list(scopes) == list(msal_client.SHAREPOINT_SCOPES)
+    # MSAL 1.39.0 rejects reserved scopes passed by the caller and adds them
+    # back itself; the documented constant stays intact but the wire call must
+    # contain only resource scopes.
+    assert list(scopes) == ["Files.ReadWrite", "Sites.Read.All"]
+    assert "offline_access" not in scopes
     assert kwargs["redirect_uri"] == REDIRECT_URI
     assert kwargs["response_mode"] == "form_post"
     assert kwargs["state"] == "synthetic-state"
+    # No caller-supplied nonce is passed to MSAL and MSAL's raw nonce survives
+    # untouched in the flow (overwriting it breaks redemption validation).
+    assert "nonce" not in kwargs
     assert flow["auth_uri"] == app.flow_result["auth_uri"]
     assert flow["state"] == app.flow_result["state"]
     assert flow["code_verifier"] == app.flow_result["code_verifier"]
-    assert flow["nonce"] == "synthetic-nonce"
+    assert flow["nonce"] == "synthetic-msal-raw-nonce"
+
+
+def test_real_msal_flow_nonce_relationship_offline(monkeypatch):
+    """Contract: MSAL keeps the raw nonce in the flow; the claim is its sha256.
+
+    Tenant discovery is stubbed so no network is used; only MSAL's local flow
+    construction is exercised. This pins the fakes to the installed msal 1.39.0
+    behavior instead of the reverse.
+    """
+    import msal as real_msal
+    import msal.authority as real_authority
+    from msal.oauth2cli.oidc import _nonce_hash
+
+    monkeypatch.setattr(
+        real_authority,
+        "tenant_discovery",
+        lambda endpoint, http_client, **kwargs: {
+            "authorization_endpoint": (
+                "https://login.microsoftonline.com/synthetic-tenant-id"
+                "/oauth2/v2.0/authorize"
+            ),
+            "token_endpoint": (
+                "https://login.microsoftonline.com/synthetic-tenant-id"
+                "/oauth2/v2.0/token"
+            ),
+        },
+    )
+
+    client = real_msal.ConfidentialClientApplication(
+        client_id="synthetic-client-id",
+        client_credential="synthetic-secret",
+        authority="https://login.microsoftonline.com/synthetic-tenant-id",
+        validate_authority=False,
+        instance_discovery=False,
+    )
+    flow = client.initiate_auth_code_flow(
+        msal_client._request_scopes(),
+        redirect_uri=REDIRECT_URI,
+        state="synthetic-state",
+        response_mode="form_post",
+    )
+
+    raw_nonce = flow["nonce"]
+    assert isinstance(raw_nonce, str) and raw_nonce
+    auth_uri = flow["auth_uri"]
+    # MSAL sends the hash on the wire, never the raw nonce.
+    assert _nonce_hash(raw_nonce) in auth_uri
+    assert raw_nonce not in auth_uri
+    # The ID-token nonce claim MSAL validates is sha256(raw flow nonce), which
+    # is what oauth.start_oauth_flow must persist as nonceHash.
+    assert _nonce_hash(raw_nonce) == hashlib.sha256(
+        raw_nonce.encode("utf-8")
+    ).hexdigest()
 
 
 def test_redeem_returns_tokens_and_serialized_cache(fake_msal, fake_settings):
@@ -166,6 +226,7 @@ def test_acquire_token_silent_returns_error_without_logging(fake_msal, fake_sett
     assert result["error"] == "interaction_required"
     assert "access_token" not in result
     assert len(app.silent_calls) == 1
+    assert list(app.silent_calls[0][0]) == ["Files.ReadWrite", "Sites.Read.All"]
 
 
 def test_cache_round_trip_uses_serializable_cache(fake_msal, fake_settings):

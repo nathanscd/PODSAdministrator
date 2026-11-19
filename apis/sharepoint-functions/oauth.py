@@ -360,9 +360,16 @@ def start_oauth_flow(
     repository = store if store is not None else _FirestoreOAuthStore()
 
     state = secrets.token_urlsafe(32)
-    nonce = secrets.token_urlsafe(32)
-    flow = adapter.initiate_auth_code_flow(settings, state, nonce)
+    flow = adapter.initiate_auth_code_flow(settings, state)
     if not isinstance(flow, Mapping):
+        raise OAuthFlowError("invalid_flow")
+
+    # MSAL stores its own raw nonce in the flow. The ID-token nonce claim will
+    # be sha256(raw nonce), so persist that hash for the callback comparison.
+    # Never generate or inject a separate application nonce here: overwriting
+    # flow["nonce"] corrupts MSAL's redemption-time validation.
+    flow_nonce = _nonempty(flow.get("nonce"))
+    if not flow_nonce:
         raise OAuthFlowError("invalid_flow")
 
     authorization_url = _validate_authorization_url(flow.get("auth_uri"))
@@ -372,7 +379,7 @@ def start_oauth_flow(
         "uid": ctx.uid,
         sharepoint_store.TENANT_FIELD: ctx.company_id,
         "stateHash": state_hash,
-        "nonceHash": _hash(nonce),
+        "nonceHash": _hash(flow_nonce),
         "flow": dict(flow),
         "status": OAUTH_STATUS_PENDING,
         "createdAt": _timestamp(now),
@@ -520,8 +527,10 @@ def handle_oauth_callback(
     if not access_token or not isinstance(claims, Mapping):
         return _refuse("redemption_invalid")
 
+    # The persisted hash is sha256(MSAL's raw flow nonce), which is exactly the
+    # nonce claim MSAL sends in the ID token. Compare the claim directly.
     claim_nonce = _nonempty(claims.get("nonce"))
-    if not claim_nonce or _hash(claim_nonce) != transaction.get("nonceHash"):
+    if not claim_nonce or claim_nonce != transaction.get("nonceHash"):
         return _refuse("nonce_mismatch")
     if _nonempty(claims.get("tid")) not in settings.ms_allowed_tenant_ids:
         return _refuse("tenant_not_allowed")

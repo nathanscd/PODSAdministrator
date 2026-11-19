@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import secrets
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -39,19 +40,23 @@ class _FakeResponse:
 
 class _FakeMsal:
     def __init__(self, claims=None, redeem_error=None) -> None:
-        self.calls: list[tuple[Any, str, str]] = []
+        self.calls: list[tuple[Any, str]] = []
         self.redeem_calls: list[tuple[Any, dict[str, str]]] = []
         self.claims = claims or {}
         self.redeem_error = redeem_error
         self.flow_result: dict[str, Any] = {}
+        self.flow_nonce: str = ""
 
-    def initiate_auth_code_flow(self, settings: Any, state: str, nonce: str) -> dict[str, Any]:
-        self.calls.append((settings, state, nonce))
+    def initiate_auth_code_flow(self, settings: Any, state: str) -> dict[str, Any]:
+        self.calls.append((settings, state))
+        # Mirror msal 1.39.0: the library generates its own raw nonce and puts
+        # it in the flow; no caller-supplied nonce is accepted.
+        self.flow_nonce = secrets.token_urlsafe(16)
         self.flow_result = {
             "auth_uri": AUTH_URL,
             "state": state,
             "code_verifier": "synthetic-pkce-verifier-value",
-            "nonce": nonce,
+            "nonce": self.flow_nonce,
         }
         return dict(self.flow_result)
 
@@ -59,9 +64,15 @@ class _FakeMsal:
         self.redeem_calls.append((dict(flow), dict(form_response)))
         if self.redeem_error:
             return {"error": self.redeem_error}
+        claims = dict(self.claims)
+        # Mirror MSAL: the ID-token nonce claim is sha256(raw flow nonce). An
+        # explicit claims["nonce"] from a mismatch test takes precedence.
+        claims.setdefault(
+            "nonce", hashlib.sha256(str(flow["nonce"]).encode("utf-8")).hexdigest()
+        )
         return {
             "access_token": SYNTHETIC_ACCESS,
-            "id_token_claims": dict(self.claims),
+            "id_token_claims": claims,
             "serialized_cache": SYNTHETIC_CACHE,
         }
 
@@ -179,19 +190,21 @@ def _context() -> Any:
     )
 
 
-def _claims(nonce: str, *, tid="test-tenant-id", oid="ms-object-id", email="user@example.test"):
-    return {
-        "nonce": nonce,
+def _claims(nonce: str | None = None, *, tid="test-tenant-id", oid="ms-object-id", email="user@example.test"):
+    claims = {
         "tid": tid,
         "oid": oid,
         "preferred_username": email,
         "email": email,
     }
+    if nonce is not None:
+        claims["nonce"] = nonce
+    return claims
 
 
 def _prepare(store, msal, settings, *, expires_delta=600, status="pending", claims_overrides=None):
     oauth.start_oauth_flow(_context(), settings=settings, store=store, msal_module=msal)
-    state, nonce = msal.calls[0][1], msal.calls[0][2]
+    state, raw_nonce = msal.calls[0][1], msal.flow_nonce
     state_hash = hashlib.sha256(state.encode()).hexdigest()
     transaction = store.transactions[state_hash]
     transaction["expiresAt"] = (
@@ -199,12 +212,14 @@ def _prepare(store, msal, settings, *, expires_delta=600, status="pending", clai
     ).isoformat().replace("+00:00", "Z")
     if status != "pending":
         transaction["status"] = status
-    claims = _claims(nonce)
+    # No explicit nonce: the fake redeem mirrors MSAL and derives the claim as
+    # sha256(raw flow nonce), exactly what start_oauth_flow hashes into nonceHash.
+    claims = _claims()
     if claims_overrides:
         claims.update(claims_overrides)
     msal.claims = claims
     fields = {"code": SYNTHETIC_CODE, "state": state, "session_state": "synthetic-session-state"}
-    return {"state": state, "nonce": nonce, "fields": fields, "state_hash": state_hash}
+    return {"state": state, "nonce": raw_nonce, "fields": fields, "state_hash": state_hash}
 
 
 def _callback(store, msal, graph, settings, fields):
