@@ -26,8 +26,14 @@ export interface DisconnectResponse {
   enabled?: unknown;
 }
 
+export interface SetEnabledResponse {
+  status?: unknown;
+  enabled?: unknown;
+}
+
 const AUTHENTICATED_ENDPOINTS = {
   status: "sharepoint_connection_status",
+  setEnabled: "sharepoint_set_enabled",
   oauthStart: "sharepoint_oauth_start",
   disconnect: "sharepoint_disconnect",
 } as const;
@@ -65,7 +71,7 @@ async function idToken(): Promise<string> {
 
 async function authenticatedFetch(
   endpoint: AuthenticatedEndpoint,
-  init: { method: "GET" | "POST" },
+  init: { method: "GET" | "POST"; body?: Record<string, unknown> },
 ): Promise<Response> {
   const root = baseUrl();
   if (!root) {
@@ -79,11 +85,17 @@ async function authenticatedFetch(
   if (init.method === "POST") {
     headers["Content-Type"] = "application/json";
   }
+  const serializedBody =
+    init.body !== undefined
+      ? JSON.stringify(init.body)
+      : init.method === "POST"
+        ? "{}"
+        : undefined;
   try {
     return await fetch(`${root}/${AUTHENTICATED_ENDPOINTS[endpoint]}`, {
       method: init.method,
       headers,
-      body: init.method === "POST" ? "{}" : undefined,
+      body: serializedBody,
       cache: "no-store",
     });
   } catch {
@@ -144,6 +156,18 @@ export async function startOAuth(): Promise<string> {
 /** Ask the backend to revoke best-effort and clear the local credential link. */
 export async function disconnect(): Promise<DisconnectResponse> {
   const response = await authenticatedFetch("disconnect", { method: "POST" });
+  const payload = await readJson(response);
+  return { status: payload.status, enabled: payload.enabled };
+}
+
+/** Flip the integration flag; the backend owns the resulting status projection. */
+export async function setIntegrationEnabled(
+  enabled: boolean,
+): Promise<SetEnabledResponse> {
+  const response = await authenticatedFetch("setEnabled", {
+    method: "POST",
+    body: { enabled },
+  });
   const payload = await readJson(response);
   return { status: payload.status, enabled: payload.enabled };
 }
