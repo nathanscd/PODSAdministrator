@@ -88,19 +88,28 @@ function formatSync(value: string | null): string {
 export default function IntegrationsSection() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [unconfigured, setUnconfigured] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
-    const env = import.meta.env as unknown as Record<string, string | undefined>;
-    const baseUrl = readText(env.VITE_SHAREPOINT_FUNCTIONS_URL);
+    const baseUrl = readText(import.meta.env.VITE_SHAREPOINT_FUNCTIONS_URL);
     setLoading(true);
     setFailed(false);
+    setUnconfigured(false);
+
+    if (!baseUrl) {
+      setStatus(null);
+      setEnabled(false);
+      setUnconfigured(true);
+      setLoading(false);
+      return;
+    }
 
     const currentUser = auth.currentUser;
-    if (!baseUrl || !currentUser) {
+    if (!currentUser) {
       setStatus(null);
       setEnabled(false);
       setFailed(true);
@@ -197,6 +206,11 @@ export default function IntegrationsSection() {
               <Skeleton className="h-4 w-40" />
               <Skeleton className="h-4 w-56" />
             </div>
+          ) : unconfigured ? (
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Integração não configurada. Defina a URL da função de status do
+              SharePoint para exibir o estado da conexão.
+            </p>
           ) : failed ? (
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-foreground">
