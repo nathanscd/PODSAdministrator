@@ -5,12 +5,15 @@ token, state, nonce, PKCE verifier or token cache is present in this file.
 """
 from __future__ import annotations
 
+import io
 import re
+import urllib.error
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+import graph_client
 import msal_client
 
 REDIRECT_URI = "https://test-app.example.com/api/sharepoint/oauth/callback"
@@ -189,3 +192,117 @@ def test_msal_import_is_isolated_to_msal_client():
         if re.search(r"^\s*(?:import\s+msal\b|from\s+msal\b)", text, re.MULTILINE):
             offenders.append(path.name)
     assert offenders == []
+
+
+class FakeResponse:
+    """Context-manager stand-in for an urllib HTTP response."""
+
+    def __init__(self, body: bytes = b"") -> None:
+        self._body = body
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *args: object) -> bool:
+        return False
+
+    def read(self) -> bytes:
+        return self._body
+
+
+@pytest.fixture
+def graph_transport(monkeypatch: pytest.MonkeyPatch):
+    """Fake Graph transport; records requests without any network access."""
+    calls: list[tuple[object, object]] = []
+    body = (
+        b'{"id":"synthetic-id","mail":"synthetic@mail.example",'
+        b'"userPrincipalName":"synthetic@upn.example",'
+        b'"businessPhones":["+00 0000"]}'
+    )
+
+    def fake_urlopen(request: object, timeout: object = None) -> FakeResponse:
+        calls.append((request, timeout))
+        return FakeResponse(body)
+
+    monkeypatch.setattr(graph_client, "_urlopen", fake_urlopen)
+    return calls
+
+
+def test_get_me_requests_exact_endpoint_with_bearer_and_timeout(graph_transport):
+    """GET /me goes to the fixed Graph host with Bearer and explicit timeout."""
+    result = graph_client.get_me("synthetic-access-token")
+
+    request, timeout = graph_transport[0]
+    assert request.full_url == "https://graph.microsoft.com/v1.0/me"
+    assert request.get_method() == "GET"
+    assert request.get_header("Authorization") == "Bearer synthetic-access-token"
+    assert timeout == graph_client._REQUEST_TIMEOUT_SECONDS
+    assert set(result) == {"id", "mail", "userPrincipalName"}
+    assert "businessPhones" not in result
+
+
+def test_get_me_sanitizes_http_error(monkeypatch: pytest.MonkeyPatch):
+    """A Graph HTTP failure carries only status code, never body or token."""
+
+    def failing(request: object, timeout: object = None) -> FakeResponse:
+        raise urllib.error.HTTPError(
+            "https://graph.microsoft.com/v1.0/me?sensitive=synthetic",
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b"full sensitive body with token"),
+        )
+
+    monkeypatch.setattr(graph_client, "_urlopen", failing)
+    with pytest.raises(graph_client.GraphClientError) as exc_info:
+        graph_client.get_me("synthetic-access-token")
+
+    message = str(exc_info.value)
+    assert message == "graph_http_403"
+    assert "full sensitive body" not in message
+    assert "synthetic-access-token" not in message
+    assert "sensitive=" not in message
+
+
+def test_revoke_posts_exact_endpoint_with_bearer_and_timeout(graph_transport):
+    """D-10: revocation is a bare POST with Bearer and an explicit timeout."""
+    assert graph_client.revoke_sign_in_sessions("synthetic-access-token") is None
+
+    request, timeout = graph_transport[0]
+    assert request.full_url == (
+        "https://graph.microsoft.com/v1.0/me/revokeSignInSessions"
+    )
+    assert request.get_method() == "POST"
+    assert request.get_header("Authorization") == "Bearer synthetic-access-token"
+    assert timeout == graph_client._REQUEST_TIMEOUT_SECONDS
+
+
+def test_revoke_failure_is_best_effort_and_sanitized(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """D-10: transport failure propagates as a code, with no sensitive detail."""
+
+    def failing(request: object, timeout: object = None) -> FakeResponse:
+        raise urllib.error.URLError("connection refused with synthetic detail")
+
+    monkeypatch.setattr(graph_client, "_urlopen", failing)
+    with pytest.raises(graph_client.GraphClientError) as exc_info:
+        graph_client.revoke_sign_in_sessions("synthetic-access-token")
+
+    message = str(exc_info.value)
+    assert message == "graph_transport_error"
+    assert "synthetic" not in message
+    assert "synthetic-access-token" not in message
+
+
+def test_graph_client_has_no_filesystem_or_logging_surface():
+    """No graph_client function may write files, persist or log."""
+    source = Path(graph_client.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"\bopen\s*\(", source)
+    assert not re.search(
+        r"^\s*(?:import|from)\s+(?:logging|tempfile|sqlite3|pickle|pathlib)\b",
+        source,
+        re.MULTILINE,
+    )
+    assert not re.search(r"\b(?:logging|logger)\s*\.\s*\w+\s*\(", source)
+    assert not re.search(r"\bprint\s*\(", source)
