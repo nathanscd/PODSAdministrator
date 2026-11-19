@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import logging
 import uuid
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -14,8 +15,16 @@ import logging_utils
 import responses
 import validation
 from responses import ErrorKind
+from stores import sharepoint_store
 
-AUTHENTICATED_ENDPOINTS = ("sharepoint_me", "sharepoint_upload_intent")
+CONNECTION_STATUSES = ("disabled", "disconnected", "connected", "syncing", "problems")
+AUTHENTICATED_ENDPOINTS = (
+    "sharepoint_me",
+    "sharepoint_upload_intent",
+    "sharepoint_connection_status",
+)
+# Reserved for the protocol-level OAuth callback (not implemented by this plan).
+PUBLIC_ENDPOINTS = ("sharepoint_oauth_callback",)
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +66,51 @@ def _retry_after_seconds(reset_at: str) -> int:
         return max(1, delta)
     except Exception:
         return 60
+
+
+def _connection_text(value: Any) -> str | None:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _connection_status_payload(
+    ctx: auth.AuthContext, store: Any | None = None
+) -> dict[str, Any]:
+    """Read the persisted connection and project only backend-owned status data."""
+    disabled: dict[str, Any] = {"enabled": False, "status": "disabled"}
+    repository = sharepoint_store.SharePointStore() if store is None else store
+    try:
+        settings = repository.get_settings(ctx.company_id)
+    except sharepoint_store.NotFoundError:
+        return disabled
+    except Exception:
+        logging_utils.log_event(
+            logger,
+            "sharepoint_connection_status",
+            endpoint="sharepoint_connection_status",
+            outcome="store_unavailable",
+            uid_hash=logging_utils.hash_identifier(ctx.uid),
+        )
+        return {"enabled": False, "status": "problems"}
+
+    connection = settings.get("sharepointConnection") if isinstance(settings, Mapping) else None
+    if not isinstance(connection, Mapping):
+        return disabled
+
+    stored = connection.get("status")
+    if stored == "disabled" or connection.get("enabled") is not True:
+        return disabled
+
+    status = stored if stored in CONNECTION_STATUSES else "problems"
+    payload: dict[str, Any] = {"enabled": True, "status": status}
+    account_email = _connection_text(connection.get("accountEmail"))
+    if account_email is not None:
+        payload["accountEmail"] = account_email
+    sync_at = _connection_text(connection.get("lastSuccessfulSyncAt"))
+    if sync_at is not None:
+        payload["lastSuccessfulSyncAt"] = sync_at
+    return payload
 
 
 @https_fn.on_request(
@@ -226,3 +280,31 @@ def sharepoint_upload_intent(request: Any) -> Any:
         filename_hash=logging_utils.hash_identifier(meta.normalized_filename),
     )
     return responses.to_https_response((status, resp_body, headers))
+
+
+@https_fn.on_request(
+    region="southamerica-east1",
+    memory=options.MemoryOption.MB_256,
+    timeout_sec=30,
+    min_instances=0,
+    max_instances=10,
+)
+@_authenticated
+def sharepoint_connection_status(request: Any) -> Any:
+    if request.method != "GET":
+        result = responses.private_error(ErrorKind.INVALID_REQUEST, status=405)
+        return responses.to_https_response(result)
+
+    ctx: auth.AuthContext = request.auth_context
+    payload = _connection_status_payload(ctx)
+    result = responses.private_json(payload, status=200)
+    status, body, headers = result
+    logging_utils.log_event(
+        logger,
+        "sharepoint_connection_status",
+        endpoint="sharepoint_connection_status",
+        status=status,
+        outcome="success",
+        uid_hash=logging_utils.hash_identifier(ctx.uid),
+    )
+    return responses.to_https_response((status, body, headers))

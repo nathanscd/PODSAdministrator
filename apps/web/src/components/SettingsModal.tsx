@@ -37,6 +37,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { useLang } from "../contexts/LangContext";
 import LanguageSwitcher from "./LanguageSwitcher";
+import IntegrationsSection from "./IntegrationsSection";
 import { signOut } from "firebase/auth";
 import { auth, db } from "../firebase";
 import { doc, updateDoc } from "firebase/firestore";
@@ -178,7 +179,7 @@ export const SettingsRow = ({
   lockScope,
   warning
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: string;
   control?: React.ReactNode;
   badge?: { text: string; variant?: "default" | "secondary" | "destructive" | "outline" };
@@ -344,7 +345,7 @@ export const SettingsModal = ({
                           {activeTab === "privacy" && <PlaceholderSection title="Privacidade" />}
                           {activeTab.startsWith("ws-") && <PlaceholderSection title="Configurações do Workspace" scope="workspace" />}
                           {activeTab.startsWith("company-") && <PlaceholderSection title="Configurações da Empresa" scope="organization" />}
-                          {activeTab === "integrations" && <PlaceholderSection title="Integrações" />}
+                          {activeTab === "integrations" && <IntegrationsSection />}
                           {activeTab === "widgets" && <PlaceholderSection title="Widgets e Dashboard" />}
                           {activeTab === "sessions" && <PlaceholderSection title="Sessões Ativas" />}
                           {activeTab === "audit" && <PlaceholderSection title="Logs de Auditoria" scope="organization" />}

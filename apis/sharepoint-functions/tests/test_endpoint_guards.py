@@ -45,20 +45,34 @@ def test_exported_on_request_handlers_are_authenticated(tree):
         )
 
 
-def test_authenticated_endpoints_matches_discovered_handlers(tree):
+def _assigned_tuple(tree: ast.Module, name: str) -> tuple[str, ...]:
     assignments = [
         node
         for node in tree.body
         if isinstance(node, ast.Assign)
         and any(
-            isinstance(target, ast.Name) and target.id == "AUTHENTICATED_ENDPOINTS"
-            for target in node.targets
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
         )
     ]
     assert len(assignments) == 1
-    names = set(ast.literal_eval(assignments[0].value))
-    handler_names = {node.name for node in _handlers(tree)}
-    assert names == handler_names
+    value = ast.literal_eval(assignments[0].value)
+    assert isinstance(value, (tuple, list))
+    return tuple(value)
+
+
+def test_authenticated_endpoints_matches_discovered_handlers(tree):
+    discovered = {node.name for node in _handlers(tree)}
+    authenticated = set(_assigned_tuple(tree, "AUTHENTICATED_ENDPOINTS"))
+    public = set(_assigned_tuple(tree, "PUBLIC_ENDPOINTS"))
+    assert not (authenticated & public)
+    # Public names are reserved for future protocol handlers (the OAuth
+    # callback), so they may be listed before the handler exists.
+    assert discovered <= (authenticated | public)
+    assert authenticated == discovered - public
+
+
+def test_public_endpoints_reserves_only_the_oauth_callback(tree):
+    assert _assigned_tuple(tree, "PUBLIC_ENDPOINTS") == ("sharepoint_oauth_callback",)
 
 
 def test_authenticated_decorator_is_defined_and_applied_by_name(tree):
@@ -76,7 +90,7 @@ def test_authenticated_decorator_is_defined_and_applied_by_name(tree):
             for dec in node.decorator_list
             if _decorator_name(dec).endswith("_authenticated")
         )
-    assert names == ["_authenticated", "_authenticated"]
+    assert names == ["_authenticated"] * len(_handlers(tree))
 
 
 def test_main_module_has_no_outbound_client_imports(tree):
