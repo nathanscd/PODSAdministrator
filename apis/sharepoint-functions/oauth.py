@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import config
+import crypto
 import logging_utils
 import responses
 from responses import ErrorKind
@@ -66,6 +67,12 @@ def _default_msal() -> Any:
     import msal_client
 
     return msal_client
+
+
+def _default_graph() -> Any:
+    import graph_client
+
+    return graph_client
 
 
 def _validate_authorization_url(value: Any) -> str:
@@ -331,6 +338,66 @@ def handle_oauth_callback(
     if not _nonempty(claims.get("oid")):
         return _refuse("identity_invalid")
 
-    # The success path (Graph profile, encrypted cache, Firebase binding and
-    # redirect) is completed by Task 3. No credential is persisted here.
-    return _refuse("completion_unavailable", status=500)
+    object_id = _nonempty(claims.get("oid"))
+    tenant_id = _nonempty(claims.get("tid"))
+
+    graph = graph_module if graph_module is not None else _default_graph()
+    try:
+        profile = graph.get_me(access_token)
+    except Exception as exc:
+        if getattr(exc, "code", None) != "graph_http_403":
+            return _refuse("graph_unavailable")
+        # D-05 is sovereign: Graph may lack User.Read, so derive the display
+        # email from the already-verified ID-token claims. No scope widening.
+        profile = None
+    if isinstance(profile, Mapping):
+        account_email = _nonempty(profile.get("mail")) or _nonempty(
+            profile.get("userPrincipalName")
+        )
+    else:
+        account_email = ""
+    if not account_email:
+        account_email = _nonempty(claims.get("preferred_username")) or _nonempty(
+            claims.get("email")
+        )
+
+    serialized_cache = _nonempty(redemption.get("serialized_cache"))
+    if not serialized_cache:
+        return _refuse("cache_unavailable")
+    try:
+        envelope = crypto.encrypt_blob(
+            serialized_cache,
+            company_id,
+            MSAL_CACHE_PURPOSE,
+            settings.active_crypto_key_version,
+        )
+    except (crypto.CryptoError, config.ConfigurationError):
+        return _refuse("encryption_failed", status=500)
+
+    prior_connection = (
+        connection.get(SHAREPOINT_CONNECTION_FIELD)
+        if isinstance(connection, Mapping)
+        else None
+    )
+    binding = dict(prior_connection) if isinstance(prior_connection, Mapping) else {}
+    binding.update(
+        {
+            "enabled": True,
+            "status": CONNECTION_STATUS_CONNECTED,
+            "firebaseUid": uid,
+            "msObjectId": object_id,
+            "msTenantId": tenant_id,
+            "accountEmail": account_email,
+            "connectedAt": _timestamp(),
+        }
+    )
+    try:
+        repository.save_token_envelope(company_id, MSAL_CACHE_PURPOSE, envelope.to_dict())
+        repository.save_settings(
+            company_id, {SHAREPOINT_CONNECTION_FIELD: binding}
+        )
+    except Exception:
+        return _refuse("persistence_failed", status=500)
+
+    _log_callback_outcome("success", 302)
+    return private_redirect()
