@@ -154,22 +154,24 @@ function AlertDialogAction({
   )
 }
 
-function AlertDialogCancel({
-  className,
-  variant = "outline",
-  size = "default",
-  ...props
-}: AlertDialogPrimitive.Close.Props &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+const AlertDialogCancel = React.forwardRef<
+  HTMLButtonElement,
+  AlertDialogPrimitive.Close.Props &
+    Pick<React.ComponentProps<typeof Button>, "variant" | "size">
+>(function AlertDialogCancel(
+  { className, variant = "outline", size = "default", ...props },
+  ref,
+) {
   return (
     <AlertDialogPrimitive.Close
+      ref={ref}
       data-slot="alert-dialog-cancel"
       className={cn(className)}
       render={<Button variant={variant} size={size} />}
       {...props}
     />
   )
-}
+})
 
 export {
   AlertDialog,

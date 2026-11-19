@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Building2, Check, Cloud, Loader2 } from "lucide-react";
 import {
   disconnect as apiDisconnect,
   getConnectionStatus,
-  SharePointApiError,
+  setIntegrationEnabled,
   startOAuth,
   type ConnectionStatus,
 } from "../services/sharepointApi";
 import { useToast } from "../contexts/ToastContext";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Alert, AlertDescription } from "./ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,6 +59,7 @@ const START_ERROR =
   "Não foi possível iniciar a conexão com a Microsoft. Tente novamente.";
 const DISCONNECT_ERROR = "Não foi possível desconectar. Tente novamente.";
 const DISCONNECT_SUCCESS = "Conta Microsoft desconectada.";
+const ENABLE_ERROR = "Não foi possível atualizar a integração. Tente novamente.";
 
 function StatusIcon({ status }: { status: ConnectionStatus | null }) {
   if (status === "connected") {
@@ -101,11 +102,13 @@ function formatSync(value: string | null): string {
 
 export default function IntegrationsSection() {
   const { addToast } = useToast();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState(true);
-  const [unconfigured, setUnconfigured] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const [switchBusy, setSwitchBusy] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -116,7 +119,6 @@ export default function IntegrationsSection() {
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
-    setUnconfigured(false);
     setLoadFailed(false);
     setStatus(null);
     setAccountEmail(null);
@@ -124,25 +126,20 @@ export default function IntegrationsSection() {
     try {
       const data = await getConnectionStatus();
       const rawStatus = data.status;
-      setStatus(
+      const resolved =
         typeof rawStatus === "string" && ALLOWED_STATUSES.includes(rawStatus)
           ? (rawStatus as ConnectionStatus)
-          : null
-      );
-      setEnabled(data.enabled === true);
+          : null;
+      setStatus(resolved);
+      // The switch follows the contracted status enum, never an off-contract
+      // response field: only "disabled" turns it off (see state matrix).
+      setEnabled(resolved !== null && resolved !== "disabled");
       setAccountEmail(readText(data.accountEmail));
       setLastSync(readText(data.lastSuccessfulSyncAt));
-    } catch (error) {
+    } catch {
       setStatus(null);
       setEnabled(false);
-      if (
-        error instanceof SharePointApiError &&
-        error.code === "integration_unconfigured"
-      ) {
-        setUnconfigured(true);
-      } else {
-        setLoadFailed(true);
-      }
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -151,6 +148,22 @@ export default function IntegrationsSection() {
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
+
+  const handleEnabledChange = useCallback(
+    async (nextEnabled: boolean) => {
+      setSwitchBusy(true);
+      setSwitchFailed(false);
+      try {
+        await setIntegrationEnabled(nextEnabled);
+        await loadStatus();
+      } catch {
+        setSwitchFailed(true);
+      } finally {
+        setSwitchBusy(false);
+      }
+    },
+    [loadStatus]
+  );
 
   const handleStart = useCallback(async () => {
     setStarting(true);
@@ -185,17 +198,29 @@ export default function IntegrationsSection() {
   const meta = status === null ? UNKNOWN_META : STATUS_META[status];
   const showIdentity =
     status === "connected" || status === "syncing" || status === "problems";
+  const connectLabel =
+    status === "problems"
+      ? "Reconectar conta Microsoft"
+      : "Conectar conta Microsoft";
+  const switchDisabled = loading || switchBusy || status === null || loadFailed;
 
   const connectButton = (
     <Button
       variant="default"
       size="sm"
-      className="min-h-11"
+      className="min-h-11 gap-2"
       disabled={starting}
       aria-busy={starting}
       onClick={() => void handleStart()}
     >
-      {starting ? "Conectando conta Microsoft…" : "Conectar conta Microsoft"}
+      {starting ? (
+        <>
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+          Conectando conta Microsoft…
+        </>
+      ) : (
+        connectLabel
+      )}
     </Button>
   );
 
@@ -213,7 +238,7 @@ export default function IntegrationsSection() {
       >
         Desconectar conta Microsoft
       </AlertDialogTrigger>
-      <AlertDialogContent className="p-5">
+      <AlertDialogContent className="p-4" initialFocus={cancelRef}>
         <AlertDialogHeader>
           <AlertDialogTitle>Desconectar conta Microsoft?</AlertDialogTitle>
           <AlertDialogDescription className="text-xs">
@@ -221,8 +246,12 @@ export default function IntegrationsSection() {
             sincronizados e a autoria original serão preservados.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="bg-transparent mt-3">
-          <AlertDialogCancel variant="secondary" disabled={disconnecting}>
+        <AlertDialogFooter className="bg-transparent mt-4">
+          <AlertDialogCancel
+            ref={cancelRef}
+            variant="secondary"
+            disabled={disconnecting}
+          >
             Manter conexão
           </AlertDialogCancel>
           <AlertDialogAction
@@ -263,23 +292,34 @@ export default function IntegrationsSection() {
               {loading ? (
                 <Skeleton className="h-4 w-24" />
               ) : (
-                <Badge variant={meta.variant} className="gap-1 text-[11px]">
+                <Badge
+                  variant={meta.variant}
+                  className="gap-1 text-[11px] font-semibold"
+                >
                   <StatusIcon status={status} />
                   {meta.label}
                 </Badge>
               )}
-              <Switch
-                checked={enabled}
-                disabled
-                aria-label="Ativar integração Microsoft SharePoint"
-              />
+              <span className="flex min-h-11 min-w-11 items-center justify-center">
+                <Switch
+                  checked={enabled}
+                  disabled={switchDisabled}
+                  onCheckedChange={(next) => void handleEnabledChange(next)}
+                  aria-label="Ativar integração Microsoft SharePoint"
+                />
+              </span>
             </div>
           }
         />
 
         <Separator className="bg-border/50" />
 
-        <div className="p-4 space-y-2" aria-live="polite">
+        <div className="p-4 divide-y divide-border/50" aria-live="polite">
+          {switchFailed && (
+            <p className="text-xs text-foreground leading-relaxed pb-4">
+              {ENABLE_ERROR}
+            </p>
+          )}
           {loading ? (
             <div className="space-y-2">
               <span className="text-xs text-muted-foreground">
@@ -288,11 +328,6 @@ export default function IntegrationsSection() {
               <Skeleton className="h-4 w-40" />
               <Skeleton className="h-4 w-56" />
             </div>
-          ) : unconfigured ? (
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Integração não configurada. Defina a URL da função de status do
-              SharePoint para exibir o estado da conexão.
-            </p>
           ) : loadFailed ? (
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-foreground">{STATUS_LOAD_ERROR}</p>
@@ -320,31 +355,35 @@ export default function IntegrationsSection() {
               </Button>
             </div>
           ) : status === "disabled" ? (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
+            <div className="pt-4">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Integração desativada. Ative a integração para conectar uma conta
                 Microsoft.
               </p>
-              <div className="flex flex-wrap items-start gap-2">{connectButton}</div>
             </div>
           ) : status === "disconnected" ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-6 pt-4">
               <Cloud size={24} className="text-muted-foreground" aria-hidden="true" />
-              <p className="text-sm text-foreground">Nenhuma conta conectada</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Conecte sua conta Microsoft para sincronizar documentos com o
-                SharePoint. Documentos já sincronizados permanecem disponíveis.
-              </p>
-              {startFailed && (
-                <p className="text-xs text-destructive font-medium">{START_ERROR}</p>
-              )}
+              <div className="space-y-2">
+                <p className="text-lg font-semibold leading-tight">
+                  Nenhuma conta conectada
+                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Conecte sua conta Microsoft para sincronizar documentos com o
+                  SharePoint. Documentos já sincronizados permanecem disponíveis.
+                </p>
+                {startFailed && (
+                  <p className="text-xs text-foreground leading-relaxed">
+                    {START_ERROR}
+                  </p>
+                )}
+              </div>
               <div className="flex flex-wrap items-start gap-2">{connectButton}</div>
             </div>
           ) : status === "problems" ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-4 pt-4">
               <Alert variant="destructive">
                 <AlertTriangle aria-hidden="true" />
-                <AlertTitle>Conexão com SharePoint expirada ou revogada</AlertTitle>
                 <AlertDescription>
                   A conexão com o SharePoint expirou ou foi revogada. Conecte
                   novamente para continuar. A autoria dos documentos já
@@ -362,29 +401,31 @@ export default function IntegrationsSection() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              {showIdentity && accountEmail && (
-                <p className="text-sm text-foreground truncate" title={accountEmail}>
-                  Conectado como {accountEmail}
-                </p>
-              )}
-              {showIdentity && (
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {formatSync(lastSync)}
-                </p>
-              )}
-              {status === "syncing" && (
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Sincronização em andamento. A desconexão estará disponível ao
-                  concluir.
-                </p>
-              )}
+            <div className="flex flex-col gap-4 pt-4">
+              <div className="space-y-2">
+                {showIdentity && accountEmail && (
+                  <p className="text-sm text-foreground truncate" title={accountEmail}>
+                    Conectado como {accountEmail}
+                  </p>
+                )}
+                {showIdentity && (
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {formatSync(lastSync)}
+                  </p>
+                )}
+                {status === "syncing" && (
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Sincronização em andamento. A desconexão estará disponível ao
+                    concluir.
+                  </p>
+                )}
+              </div>
               <div className="flex flex-wrap items-start gap-2">
                 {disconnectButton(status === "syncing")}
               </div>
               {disconnectFailed && (
                 <div className="flex flex-col items-start gap-2">
-                  <p className="text-xs text-destructive font-medium">
+                  <p className="text-xs text-foreground leading-relaxed">
                     {DISCONNECT_ERROR}
                   </p>
                   <Button
