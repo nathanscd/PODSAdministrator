@@ -157,7 +157,14 @@ def test_block_scoped_assertions_do_not_cross_collections():
 def test_firestore_indexes_keep_original_and_add_three_sharepoint_composites():
     data = _index_data()
     indexes = data["indexes"]
-    assert data["fieldOverrides"] == []
+    # WR-05: abandoned OAuth transactions expire via a Firestore TTL policy.
+    assert data["fieldOverrides"] == [
+        {
+            "collectionGroup": "sharepointOAuthTransactions",
+            "fieldPath": "expiresAt",
+            "ttl": True,
+        }
+    ]
 
     original = [i for i in indexes if i.get("collectionGroup") == "chipAssignmentHistory"]
     assert len(original) == 1

@@ -139,6 +139,12 @@ class _FirestoreOAuthStore:
     def consume_transaction(self, state_hash: str, consumed_at: str) -> dict[str, Any] | None:
         from firebase_admin import firestore
 
+        # The document is deleted inside the same transaction: a consumed
+        # marker would keep the raw MSAL state/nonce/PKCE verifier on disk.
+        # consumed_at stays in the shared signature for callers but is not
+        # persisted once the document is gone.
+        _ = consumed_at
+
         @firestore.transactional
         def _consume(transaction: Any) -> dict[str, Any] | None:
             reference = (
@@ -151,9 +157,7 @@ class _FirestoreOAuthStore:
             data = snapshot.to_dict()
             if not isinstance(data, Mapping) or data.get("status") != OAUTH_STATUS_PENDING:
                 return None
-            transaction.update(
-                reference, {"status": OAUTH_STATUS_CONSUMED, "consumedAt": consumed_at}
-            )
+            transaction.delete(reference)
             return dict(data)
 
         return _consume(self._db.transaction())

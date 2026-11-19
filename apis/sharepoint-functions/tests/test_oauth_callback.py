@@ -12,6 +12,7 @@ import secrets
 import sys
 import types
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import graph_client
@@ -121,9 +122,9 @@ class _FakeStore:
         document = self.transactions.get(state_hash)
         if document is None or document.get("status") != "pending":
             return None
-        document["status"] = "consumed"
-        document["consumedAt"] = consumed_at
-        return dict(document)
+        # Mirror the production transaction: the document is removed, leaving
+        # no raw state, nonce or PKCE verifier behind.
+        return self.transactions.pop(state_hash)
 
     def save_token_envelope(self, company_id: str, purpose: str, envelope: Any):
         self.events.append("token_envelope")
@@ -253,7 +254,10 @@ def test_transaction_is_consumed_before_redemption(firebase_stub, fake_settings)
 
     assert store.consume_calls == [prepared["state_hash"]]
     assert msal.redeem_calls
-    assert store.transactions[prepared["state_hash"]]["status"] == "consumed"
+    # The whole transaction (including the raw MSAL flow) is gone, not just
+    # relabelled as consumed.
+    assert prepared["state_hash"] not in store.transactions
+    assert all("flow" not in document for document in store.transactions.values())
 
 
 def test_success_redirects_to_settings_without_sensitive_parameters(
@@ -383,6 +387,21 @@ def test_expired_transaction_is_refused(firebase_stub, fake_settings):
 
     _assert_refused(response, store)
     assert msal.redeem_calls == []
+    assert store.consume_calls == []
+
+
+def test_abandoned_transactions_have_a_firestore_ttl_policy():
+    repo_root = Path(__file__).resolve().parents[3]
+    config_data = json.loads(
+        (repo_root / "firestore.indexes.json").read_text(encoding="utf-8")
+    )
+
+    assert any(
+        entry.get("collectionGroup") == sharepoint_store.COL_OAUTH_TRANSACTIONS
+        and entry.get("fieldPath") == "expiresAt"
+        and entry.get("ttl") is True
+        for entry in config_data["fieldOverrides"]
+    )
 
 
 def test_replayed_transaction_is_refused(firebase_stub, fake_settings):

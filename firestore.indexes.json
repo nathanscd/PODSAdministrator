@@ -57,5 +57,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "sharepointOAuthTransactions",
+      "fieldPath": "expiresAt",
+      "ttl": true
+    }
+  ]
 }
