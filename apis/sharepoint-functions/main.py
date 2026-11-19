@@ -359,3 +359,22 @@ def sharepoint_oauth_start(request: Any) -> Any:
         uid_hash=logging_utils.hash_identifier(ctx.uid),
     )
     return responses.to_https_response((status, body, headers))
+
+
+@https_fn.on_request(
+    region="southamerica-east1",
+    memory=options.MemoryOption.MB_256,
+    timeout_sec=30,
+    min_instances=0,
+    max_instances=10,
+)
+def sharepoint_oauth_callback(request: Any) -> Any:
+    if request.method != "POST":
+        return responses.to_https_response(
+            responses.private_error(ErrorKind.INVALID_REQUEST, status=405)
+        )
+    try:
+        form_fields = oauth.extract_form_fields(request)
+    except oauth.OAuthValidationError:
+        return responses.to_https_response(responses.private_error(ErrorKind.INVALID_REQUEST))
+    return oauth.handle_oauth_callback(form_fields)

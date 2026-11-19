@@ -34,15 +34,24 @@ def tree() -> ast.Module:
     return ast.parse(MAIN_PATH.read_text(encoding="utf-8"))
 
 
-def test_exported_on_request_handlers_are_authenticated(tree):
+def test_exported_on_request_handlers_are_authenticated_except_public_callback(tree):
     handlers = _handlers(tree)
     assert handlers
+    public = set(_assigned_tuple(tree, "PUBLIC_ENDPOINTS"))
+    assert public
+    public_seen = set()
     for node in handlers:
         decorators = {_decorator_name(dec) for dec in node.decorator_list}
-        assert any(
+        authenticated = any(
             name == "_authenticated" or name.endswith("._authenticated")
             for name in decorators
         )
+        if node.name in public:
+            assert not authenticated
+            public_seen.add(node.name)
+        else:
+            assert authenticated
+    assert public_seen == public
 
 
 def _assigned_tuple(tree: ast.Module, name: str) -> tuple[str, ...]:
@@ -83,14 +92,18 @@ def test_authenticated_decorator_is_defined_and_applied_by_name(tree):
         and node.name == "_authenticated"
     ]
     assert len(defs) == 1
+    public = set(_assigned_tuple(tree, "PUBLIC_ENDPOINTS"))
     names = []
     for node in _handlers(tree):
+        if node.name in public:
+            continue
         names.extend(
             _decorator_name(dec)
             for dec in node.decorator_list
             if _decorator_name(dec).endswith("_authenticated")
         )
-    assert names == ["_authenticated"] * len(_handlers(tree))
+    authenticated_handlers = [node for node in _handlers(tree) if node.name not in public]
+    assert names == ["_authenticated"] * len(authenticated_handlers)
 
 
 def test_main_module_has_no_outbound_client_imports(tree):

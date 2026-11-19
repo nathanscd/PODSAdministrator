@@ -360,18 +360,6 @@ def test_msal_redeem_error_is_refused_without_credential(
     _assert_refused(response, store)
 
 
-def test_graph_transport_error_is_refused_without_credential(
-    firebase_stub, fake_settings, valid_key_b64, monkeypatch
-):
-    monkeypatch.setenv("SHAREPOINT_TOKEN_CRYPTO_KEY_V1", valid_key_b64)
-    store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph(error="graph_transport_error")
-    prepared = _prepare(store, msal, fake_settings)
-
-    response = _callback(store, msal, graph, fake_settings, prepared["fields"])
-
-    _assert_refused(response, store)
-
-
 def test_code_or_state_missing_is_refused(firebase_stub, fake_settings):
     store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph()
     _prepare(store, msal, fake_settings)

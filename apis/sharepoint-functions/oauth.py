@@ -9,14 +9,23 @@ serialized cache ever reaches a response, a URL or a log line.
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import secrets
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import config
+import logging_utils
+import responses
+from responses import ErrorKind
 from stores import sharepoint_store
+
+logger = logging.getLogger(__name__)
+
+_QUERY_CREDENTIAL_KEYS = ("code", "state", "id_token", "session_state", "code_verifier")
 
 OAUTH_TRANSACTION_TTL_SECONDS = 600
 OAUTH_CALLBACK_PATH = "/settings"
@@ -174,3 +183,154 @@ def start_oauth_flow(
     }
     repository.create_transaction(ctx.company_id, state_hash, document)
     return authorization_url
+
+
+def _nonempty(value: Any) -> str:
+    return value.strip() if isinstance(value, str) and value.strip() else ""
+
+
+def extract_form_fields(request: Any) -> dict[str, str]:
+    """Read a Microsoft ``form_post`` body without trusting the query string."""
+    args = getattr(request, "args", None)
+    if isinstance(args, Mapping) and any(key in args for key in _QUERY_CREDENTIAL_KEYS):
+        raise OAuthValidationError("query_credentials_rejected")
+
+    form = getattr(request, "form", None)
+    if isinstance(form, Mapping) and form:
+        return {str(key): str(value) for key, value in form.items()}
+
+    getter = getattr(request, "get_data", None)
+    raw = getter(as_text=True) if callable(getter) else getattr(request, "body", b"")
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", errors="replace")
+    if not isinstance(raw, str) or not raw.strip():
+        return {}
+    parsed = parse_qs(raw, keep_blank_values=True)
+    return {key: values[0] for key, values in parsed.items() if values}
+
+
+def _https_response(status: int, body: Any, headers: Mapping[str, str], mimetype: str) -> Any:
+    from firebase_functions.https.https_fn import Response
+
+    return Response(json.dumps(body), status=status, headers=dict(headers), mimetype=mimetype)
+
+
+def _private_error(kind: ErrorKind, status: int | None = None) -> Any:
+    code, body, headers = responses.private_error(kind, status=status)
+    return _https_response(code, body, headers, "application/json")
+
+
+def private_redirect(path: str = OAUTH_CALLBACK_PATH) -> Any:
+    """Fixed local redirect: no query, fragment, credential or identity data."""
+    headers = dict(responses.PRIVATE_NO_STORE_HEADERS)
+    headers["location"] = path
+    return _https_response(302, "", headers, "text/plain")
+
+
+def _log_callback_outcome(outcome: str, status: int, error_kind: str | None = None) -> None:
+    fields: dict[str, Any] = {
+        "endpoint": "sharepoint_oauth_callback",
+        "outcome": outcome,
+        "status": status,
+    }
+    if error_kind is not None:
+        fields["error_kind"] = error_kind
+    logging_utils.log_event(logger, "sharepoint_oauth_callback", **fields)
+
+
+def _refuse(outcome: str, *, status: int = 400) -> Any:
+    """Emit a sanitized refusal with allow-listed log fields only."""
+    kind = ErrorKind.INTERNAL if status >= 500 else ErrorKind.INVALID_REQUEST
+    _log_callback_outcome(outcome, status, kind.value)
+    return _private_error(kind, status=status)
+
+
+def handle_oauth_callback(
+    form_fields: Mapping[str, str],
+    settings: config.SharePointSettings | None = None,
+    store: Any | None = None,
+    msal_module: Any | None = None,
+    graph_module: Any | None = None,
+) -> Any:
+    """Validate the protocol response atomically, then complete the binding.
+
+    ``graph_module`` is part of the shared adapter contract; it is used by the
+    success path in the next task. No request value is ever logged or echoed.
+    """
+    settings = settings if settings is not None else config.get_settings()
+    try:
+        settings.require_identifiers()
+    except config.ConfigurationError:
+        return _refuse("configuration_unavailable", status=500)
+
+    if not isinstance(form_fields, Mapping):
+        return _refuse("invalid_form")
+    code = _nonempty(form_fields.get("code"))
+    state = _nonempty(form_fields.get("state"))
+    if not code or not state:
+        return _refuse("missing_fields")
+
+    repository = store if store is not None else _FirestoreOAuthStore()
+    adapter = msal_module if msal_module is not None else _default_msal()
+
+    state_hash = _hash(state)
+    transaction = repository.get_transaction(state_hash)
+    if not isinstance(transaction, Mapping):
+        return _refuse("state_unknown")
+    if transaction.get("stateHash") != state_hash:
+        return _refuse("state_mismatch")
+    if transaction.get("status") != OAUTH_STATUS_PENDING:
+        return _refuse("transaction_consumed")
+
+    expires_at = _nonempty(transaction.get("expiresAt"))
+    try:
+        deadline = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return _refuse("expired")
+    if deadline <= datetime.now(timezone.utc):
+        return _refuse("expired")
+
+    uid = _nonempty(transaction.get("uid"))
+    company_id = _nonempty(transaction.get(sharepoint_store.TENANT_FIELD))
+    if not uid or not company_id:
+        return _refuse("binding_invalid")
+    connection = repository.get_connection(company_id)
+    if isinstance(connection, Mapping):
+        existing = connection.get(SHAREPOINT_CONNECTION_FIELD)
+        if isinstance(existing, Mapping):
+            expected_uid = _nonempty(existing.get("firebaseUid"))
+            expected_company = _nonempty(connection.get(sharepoint_store.TENANT_FIELD))
+            if (expected_uid and expected_uid != uid) or (
+                expected_company and expected_company != company_id
+            ):
+                return _refuse("binding_mismatch")
+
+    flow = transaction.get("flow")
+    if not isinstance(flow, Mapping):
+        return _refuse("flow_invalid")
+
+    consumed = repository.consume_transaction(state_hash, _timestamp())
+    if consumed is None:
+        return _refuse("replayed")
+
+    redemption = adapter.redeem_auth_code(
+        dict(flow), {"code": code, "state": state}, settings
+    )
+    if not isinstance(redemption, Mapping) or "error" in redemption:
+        return _refuse("redemption_failed")
+    access_token = _nonempty(redemption.get("access_token"))
+    claims = redemption.get("id_token_claims")
+    if not access_token or not isinstance(claims, Mapping):
+        return _refuse("redemption_invalid")
+
+    claim_nonce = _nonempty(claims.get("nonce"))
+    if not claim_nonce or _hash(claim_nonce) != transaction.get("nonceHash"):
+        return _refuse("nonce_mismatch")
+    if _nonempty(claims.get("tid")) not in settings.ms_allowed_tenant_ids:
+        return _refuse("tenant_not_allowed")
+    if not _nonempty(claims.get("oid")):
+        return _refuse("identity_invalid")
+
+    # The success path (Graph profile, encrypted cache, Firebase binding and
+    # redirect) is completed by Task 3. No credential is persisted here.
+    return _refuse("completion_unavailable", status=500)
