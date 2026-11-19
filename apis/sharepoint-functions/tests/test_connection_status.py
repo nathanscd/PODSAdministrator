@@ -86,6 +86,7 @@ class _FakeStore:
         self.requested_companies: list[str] = []
         self.envelope_requests: list[tuple[str, str]] = []
         self.saved_settings: list[tuple[str, dict[str, Any]]] = []
+        self.saved_envelopes: list[tuple[str, str, dict[str, Any]]] = []
 
     def get_settings(self, company_id: str) -> dict[str, Any]:
         self.requested_companies.append(company_id)
@@ -105,13 +106,20 @@ class _FakeStore:
         self.saved_settings.append((company_id, dict(payload)))
         return dict(self._settings or {})
 
+    def save_token_envelope(self, company_id: str, purpose: str, envelope: Mapping[str, Any]):
+        self.saved_envelopes.append((company_id, purpose, dict(envelope)))
+        return dict(envelope)
+
 
 class _FakeMsal:
-    def __init__(self, result=None, build_error=None):
+    def __init__(self, result=None, build_error=None, cache_after=None):
         self._result = result if result is not None else {"access_token": "fake-access-token"}
         self._build_error = build_error
+        self._cache_after = cache_after
         self.build_calls: list[str] = []
+        self.serialize_calls = 0
         self.silent_calls = 0
+        self.encrypt_calls: list[tuple[str, str, str, Any]] = []
 
     def build_confidential_client(self, settings, serialized_cache):
         self.build_calls.append(serialized_cache)
@@ -122,6 +130,26 @@ class _FakeMsal:
     def acquire_token_silent(self, client, settings):
         self.silent_calls += 1
         return self._result
+
+    def serialize_token_cache(self, client):
+        self.serialize_calls += 1
+        return (
+            self._cache_after
+            if self._cache_after is not None
+            else "restored-serialized-cache"
+        )
+
+
+def _envelope(key_version: int = 2) -> dict[str, Any]:
+    """Synthetic, well-formed envelope fixture (no real key material)."""
+    return {
+        "algorithm": "AES-256-GCM",
+        "keyVersion": key_version,
+        "nonce_b64": "AAAAAAAAAAAAAAAA",
+        "ciphertext_b64": "AAAA",
+        "aad": "v1|company-a|msal-cache-v1",
+        "updatedAt": "2026-11-19T10:20:00Z",
+    }
 
 
 def _connection(status="connected") -> dict[str, Any]:
@@ -150,9 +178,12 @@ def _patch_deps(
     msal_result=None,
     build_error=None,
     decrypt_error=None,
+    cache_after=None,
 ):
     monkeypatch.setattr(oauth, "_FirestoreOAuthStore", lambda: store)
-    fake_msal = _FakeMsal(result=msal_result, build_error=build_error)
+    fake_msal = _FakeMsal(
+        result=msal_result, build_error=build_error, cache_after=cache_after
+    )
     monkeypatch.setattr(oauth, "_default_msal", lambda: fake_msal)
     decrypt_calls: list[tuple[Any, str, str]] = []
 
@@ -162,7 +193,14 @@ def _patch_deps(
             raise decrypt_error
         return "restored-serialized-cache"
 
+    def _encrypt(text, tenant, purpose, key_version=None):
+        fake_msal.encrypt_calls.append((text, tenant, purpose, key_version))
+        return types.SimpleNamespace(
+            to_dict=lambda: {"ciphertext_marker": text, "keyVersion": key_version}
+        )
+
     monkeypatch.setattr(oauth.crypto, "decrypt_blob", _decrypt)
+    monkeypatch.setattr(oauth.crypto, "encrypt_blob", _encrypt)
     monkeypatch.setattr(
         main_module.auth,
         "resolve_auth_context",
@@ -206,6 +244,69 @@ def test_connection_status_connected_with_valid_silent_token(main_module, monkey
     assert msal.silent_calls == 1
     assert msal.build_calls == ["restored-serialized-cache"]
     assert decrypt_calls[0][1:] == ("company-a", oauth.MSAL_CACHE_PURPOSE)
+    assert store.saved_settings == []
+    assert store.saved_envelopes == []
+    assert msal.encrypt_calls == []
+    _assert_private(response)
+
+
+def test_connection_status_persists_refreshed_cache_with_original_key_version(
+    main_module, monkeypatch
+):
+    store = _FakeStore(_connection(), envelope=_envelope(key_version=2))
+    msal, _ = _patch_deps(
+        main_module,
+        monkeypatch,
+        store,
+        msal_result={"access_token": "fake-access-token"},
+        cache_after="rotated-serialized-cache",
+    )
+
+    response = main_module.sharepoint_connection_status(_authorized_request())
+
+    assert response.status == 200
+    assert response.json()["status"] == "connected"
+    assert msal.serialize_calls == 1
+    assert msal.encrypt_calls == [
+        ("rotated-serialized-cache", "company-a", oauth.MSAL_CACHE_PURPOSE, 2)
+    ]
+    assert store.saved_envelopes == [
+        (
+            "company-a",
+            oauth.MSAL_CACHE_PURPOSE,
+            {"ciphertext_marker": "rotated-serialized-cache", "keyVersion": 2},
+        )
+    ]
+    assert store.saved_settings == []
+    _assert_private(response)
+
+
+def test_connection_status_cache_persist_failure_is_best_effort(
+    main_module, monkeypatch, caplog
+):
+    sentinel = "INTERNAL_PERSIST_DETAIL_MUST_NOT_LEAK_4b8d"
+    store = _FakeStore(_connection(), envelope=_envelope())
+
+    def _fail(*_args, **_kwargs):
+        raise RuntimeError(sentinel)
+
+    monkeypatch.setattr(store, "save_token_envelope", _fail)
+    _patch_deps(
+        main_module,
+        monkeypatch,
+        store,
+        msal_result={"access_token": "fake-access-token"},
+        cache_after="rotated-serialized-cache",
+    )
+
+    with caplog.at_level(logging.INFO):
+        response = main_module.sharepoint_connection_status(_authorized_request())
+
+    assert response.status == 200
+    assert response.json()["status"] == "connected"
+    assert sentinel not in response.body
+    assert sentinel not in caplog.text
+    assert '"outcome":"cache_persist_failed"' in caplog.text
     assert store.saved_settings == []
     _assert_private(response)
 

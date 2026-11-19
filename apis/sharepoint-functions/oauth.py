@@ -191,6 +191,36 @@ def _log_status_outcome(outcome: str, ctx: Any | None = None) -> None:
     logging_utils.log_event(logger, "sharepoint_connection_status", **fields)
 
 
+def _persist_refreshed_cache(
+    repository: Any,
+    adapter: Any,
+    client: Any,
+    envelope: Mapping[str, Any],
+    ctx: Any,
+    previous: str,
+) -> None:
+    """Write back MSAL's refreshed cache, reusing the envelope's key version.
+
+    A silent call can rotate refresh tokens. Dropping the mutated cache forces
+    every later check to start from stale state and can turn a healthy binding
+    into a spurious ``problems`` status. Persistence is best-effort: a failure
+    never changes the status projection and never leaks cache material to logs.
+    """
+    try:
+        updated = adapter.serialize_token_cache(client)
+        if not isinstance(updated, str) or not updated or updated == previous:
+            return
+        key_version = crypto.EncryptedBlob.from_dict(envelope).key_version
+        blob = crypto.encrypt_blob(
+            updated, ctx.company_id, MSAL_CACHE_PURPOSE, key_version
+        )
+        repository.save_token_envelope(
+            ctx.company_id, MSAL_CACHE_PURPOSE, blob.to_dict()
+        )
+    except Exception:
+        _log_status_outcome("cache_persist_failed", ctx)
+
+
 def get_connection_status(
     ctx: Any,
     store: Any | None = None,
@@ -257,6 +287,11 @@ def get_connection_status(
     if not isinstance(result, Mapping):
         return payload
     error = result.get("error")
+    if error is None:
+        # No refresh failure: write back a rotated/refreshed cache before the
+        # status projection is returned. The envelope keeps its key version.
+        _persist_refreshed_cache(repository, adapter, client, envelope, ctx, serialized)
+        return payload
     if not isinstance(error, str) or error.strip().lower() not in _TOKEN_FAILURE_CODES:
         return payload
 
