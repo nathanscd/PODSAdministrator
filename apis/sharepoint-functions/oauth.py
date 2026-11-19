@@ -169,6 +169,10 @@ class _FirestoreOAuthStore:
         except sharepoint_store.NotFoundError:
             return None
 
+    def delete_token_envelope(self, company_id: str, purpose: str) -> None:
+        doc_id = sharepoint_store.SharePointStore._doc_id(company_id, purpose)
+        self._db.collection(sharepoint_store.COL_TOKENS).document(doc_id).delete()
+
     def save_settings(self, company_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         return self._repo.save_settings(company_id, payload)
 
@@ -270,6 +274,72 @@ def get_connection_status(
     payload["reason"] = STATUS_RECONNECT_REASON
     _log_status_outcome("reconnect_required", ctx)
     return payload
+
+
+def _log_disconnect_outcome(outcome: str, ctx: Any | None = None) -> None:
+    fields: dict[str, Any] = {
+        "endpoint": "sharepoint_disconnect",
+        "outcome": outcome,
+    }
+    if ctx is not None:
+        fields["uid_hash"] = logging_utils.hash_identifier(ctx.uid)
+    logging_utils.log_event(logger, "sharepoint_disconnect", **fields)
+
+
+def disconnect(
+    ctx: Any,
+    store: Any | None = None,
+    msal_module: Any | None = None,
+    graph_module: Any | None = None,
+) -> dict[str, Any]:
+    """Best-effort revoke, then delete only the local credential link.
+
+    Business documents, upload queues and authorship are never touched: this
+    is a credential-only disconnect (D-08). Revocation failures are swallowed
+    and never surface in the response or in log fields.
+    """
+    repository = store if store is not None else _FirestoreOAuthStore()
+    adapter = msal_module if msal_module is not None else _default_msal()
+    graph = graph_module if graph_module is not None else _default_graph()
+
+    # Obtain a silent token solely to attempt remote revocation. Any failure
+    # here is treated as "no revocation" and never blocks local cleanup.
+    try:
+        envelope = repository.get_token_envelope(ctx.company_id, MSAL_CACHE_PURPOSE)
+        if isinstance(envelope, Mapping):
+            serialized = crypto.decrypt_blob(envelope, ctx.company_id, MSAL_CACHE_PURPOSE)
+            if isinstance(serialized, str) and serialized:
+                settings = config.get_settings()
+                client = adapter.build_confidential_client(settings, serialized)
+                result = adapter.acquire_token_silent(client, settings)
+                if isinstance(result, Mapping):
+                    access_token = _nonempty(result.get("access_token"))
+                    if access_token:
+                        try:
+                            graph.revoke_sign_in_sessions(access_token)
+                        except Exception:
+                            _log_disconnect_outcome("revoke_unavailable", ctx)
+    except Exception:
+        _log_disconnect_outcome("revoke_unavailable", ctx)
+
+    # Local cleanup is unconditional: delete the encrypted cache and strip
+    # Microsoft account identity while preserving every business field.
+    repository.delete_token_envelope(ctx.company_id, MSAL_CACHE_PURPOSE)
+    document = repository.get_connection(ctx.company_id)
+    prior = (
+        document.get(SHAREPOINT_CONNECTION_FIELD) if isinstance(document, Mapping) else None
+    )
+    binding = dict(prior) if isinstance(prior, Mapping) else {}
+    binding.pop("accountEmail", None)
+    binding.pop("msObjectId", None)
+    binding.pop("msTenantId", None)
+    binding["enabled"] = False
+    binding["status"] = "disconnected"
+    repository.save_settings(
+        ctx.company_id, {SHAREPOINT_CONNECTION_FIELD: binding}
+    )
+    _log_disconnect_outcome("success", ctx)
+    return {"enabled": False, "status": "disconnected"}
 
 
 def start_oauth_flow(
