@@ -108,3 +108,73 @@ def test_missing_config_error_lists_only_names(clean_env):
     assert str(error) == "SHAREPOINT_MS_CLIENT_ID, SHAREPOINT_MS_TENANT_ID"
     assert error.names == tuple(names)
     assert all(name in str(error) for name in names)
+
+
+REDIRECT_ENV = "SHAREPOINT_MS_REDIRECT_URI"
+TENANTS_ENV = "SHAREPOINT_MS_ALLOWED_TENANTS"
+
+
+def test_oauth_identifiers_missing_report_names_only(clean_env, monkeypatch):
+    """Both new OAuth identifiers fail closed with names only (D-03, D-07)."""
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "test-project")
+    monkeypatch.setenv("SHAREPOINT_MS_CLIENT_ID", "synthetic-client-id")
+    monkeypatch.setenv("SHAREPOINT_MS_TENANT_ID", "synthetic-tenant-id")
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        config.get_settings().require_identifiers()
+
+    assert set(exc_info.value.names) == {REDIRECT_ENV, TENANTS_ENV}
+    message = str(exc_info.value)
+    assert REDIRECT_ENV in message and TENANTS_ENV in message
+    assert "synthetic" not in message
+
+
+def test_from_env_populates_and_normalizes_oauth_identifiers(clean_env, monkeypatch):
+    """The env values populate settings; tenant list drops all whitespace."""
+    monkeypatch.setenv(REDIRECT_ENV, "  https://app.example.com/api/oauth/callback  ")
+    monkeypatch.setenv(TENANTS_ENV, " tenant-a , ,tenant-b ")
+
+    settings = config.get_settings()
+    assert settings.ms_redirect_uri == "https://app.example.com/api/oauth/callback"
+    assert settings.ms_allowed_tenant_ids == ("tenant-a", "tenant-b")
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        "",
+        "   ",
+        "http://app.example.com/api/oauth/callback",
+        "https://*.example.com/api/oauth/callback",
+    ],
+)
+def test_invalid_redirect_uri_fails_closed(clean_env, candidate):
+    """http, wildcard and empty callback URIs never reach flow construction."""
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        ms_redirect_uri=candidate,
+        ms_allowed_tenant_ids=("synthetic-tenant-id",),
+    )
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_redirect_uri()
+    assert str(exc_info.value) == REDIRECT_ENV
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_identifiers()
+    assert REDIRECT_ENV in str(exc_info.value)
+
+
+def test_valid_redirect_uri_is_returned_verbatim(clean_env):
+    """An exact HTTPS callback is accepted without silent rewriting."""
+    uri = "https://app.example.com/api/sharepoint/oauth/callback"
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        ms_redirect_uri=uri,
+        ms_allowed_tenant_ids=("synthetic-tenant-id",),
+    )
+    settings.require_identifiers()
+    assert settings.require_redirect_uri() == uri

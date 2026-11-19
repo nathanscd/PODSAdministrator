@@ -54,6 +54,12 @@ def _int_env(name: str, default: int, *, minimum: int = 1) -> int:
     return value if value >= minimum else default
 
 
+def _csv_env(name: str) -> tuple[str, ...]:
+    """Read a comma-separated identifier list with no persisted whitespace."""
+    raw = os.getenv(name, "")
+    return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+
 @dataclass(frozen=True)
 class SharePointSettings:
     """Immutable settings. Contains environment *names*, never secret values."""
@@ -61,6 +67,8 @@ class SharePointSettings:
     project_id: str
     ms_client_id: str
     ms_tenant_id: str
+    ms_redirect_uri: str = ""
+    ms_allowed_tenant_ids: tuple[str, ...] = ()
     ms_client_secret_env: str = DEFAULT_MS_CLIENT_SECRET_ENV
     crypto_key_env_prefix: str = DEFAULT_CRYPTO_KEY_ENV_PREFIX
     active_crypto_key_version: int = 1
@@ -82,6 +90,8 @@ class SharePointSettings:
             or os.getenv("FIREBASE_PROJECT_ID", "").strip(),
             ms_client_id=os.getenv("SHAREPOINT_MS_CLIENT_ID", "").strip(),
             ms_tenant_id=os.getenv("SHAREPOINT_MS_TENANT_ID", "").strip(),
+            ms_redirect_uri=os.getenv("SHAREPOINT_MS_REDIRECT_URI", "").strip(),
+            ms_allowed_tenant_ids=_csv_env("SHAREPOINT_MS_ALLOWED_TENANTS"),
             active_crypto_key_version=_int_env(
                 "SHAREPOINT_ACTIVE_CRYPTO_KEY_VERSION", 1
             ),
@@ -101,8 +111,25 @@ class SharePointSettings:
             missing.append("SHAREPOINT_MS_CLIENT_ID")
         if not self.ms_tenant_id:
             missing.append("SHAREPOINT_MS_TENANT_ID")
+        if not self.ms_redirect_uri:
+            missing.append("SHAREPOINT_MS_REDIRECT_URI")
+        if not self.ms_allowed_tenant_ids:
+            missing.append("SHAREPOINT_MS_ALLOWED_TENANTS")
         if missing:
             raise MissingConfigError(missing)
+        self.require_redirect_uri()
+
+    def require_redirect_uri(self) -> str:
+        """Return the exact HTTPS callback URI or fail closed with its name only.
+
+        The OAuth flow in the consuming plan must never accept http, a wildcard
+        or an empty value. The error carries the environment name, never the
+        supplied value.
+        """
+        uri = self.ms_redirect_uri.strip()
+        if not uri or "*" in uri or not uri.lower().startswith("https://"):
+            raise MissingConfigError("SHAREPOINT_MS_REDIRECT_URI")
+        return uri
 
     def crypto_key_env_name(self, key_version: int) -> str:
         """Return the injected environment name for a key version."""

@@ -42,4 +42,6 @@ def fake_settings() -> config.SharePointSettings:
         project_id="test-project",
         ms_client_id="test-ms-client-id",
         ms_tenant_id="test-tenant-id",
+        ms_redirect_uri="https://test-app.example.com/api/sharepoint/oauth/callback",
+        ms_allowed_tenant_ids=("test-tenant-id",),
     )
