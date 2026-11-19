@@ -1,26 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Building2, Check, Cloud, Loader2 } from "lucide-react";
-import { auth } from "../firebase";
+import {
+  disconnect as apiDisconnect,
+  getConnectionStatus,
+  SharePointApiError,
+  startOAuth,
+  type ConnectionStatus,
+} from "../services/sharepointApi";
+import { useToast } from "../contexts/ToastContext";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "./ui/alert-dialog";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
 import { Skeleton } from "./ui/skeleton";
 import { Switch } from "./ui/switch";
 import { SettingsGroup, SettingsRow, SettingsSection } from "./SettingsModal";
-
-type ConnectionStatus =
-  | "disabled"
-  | "disconnected"
-  | "connected"
-  | "syncing"
-  | "problems";
-
-type StatusResponse = {
-  enabled?: unknown;
-  status?: unknown;
-  accountEmail?: unknown;
-  lastSuccessfulSyncAt?: unknown;
-};
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
@@ -48,6 +53,13 @@ const UNKNOWN_META: { label: string; variant: BadgeVariant } = {
   variant: "outline",
 };
 
+const STATUS_LOAD_ERROR =
+  "Não foi possível carregar o status da conexão. Tente novamente.";
+const START_ERROR =
+  "Não foi possível iniciar a conexão com a Microsoft. Tente novamente.";
+const DISCONNECT_ERROR = "Não foi possível desconectar. Tente novamente.";
+const DISCONNECT_SUCCESS = "Conta Microsoft desconectada.";
+
 function StatusIcon({ status }: { status: ConnectionStatus | null }) {
   if (status === "connected") {
     return (
@@ -58,7 +70,9 @@ function StatusIcon({ status }: { status: ConnectionStatus | null }) {
     return <Loader2 size={14} className="animate-spin" aria-hidden="true" />;
   }
   if (status === "problems") {
-    return <AlertTriangle size={14} className="text-destructive" aria-hidden="true" />;
+    return (
+      <AlertTriangle size={14} className="text-destructive" aria-hidden="true" />
+    );
   }
   return null;
 }
@@ -86,48 +100,29 @@ function formatSync(value: string | null): string {
 }
 
 export default function IntegrationsSection() {
+  const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
   const [unconfigured, setUnconfigured] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectFailed, setDisconnectFailed] = useState(false);
 
   const loadStatus = useCallback(async () => {
-    const baseUrl = readText(import.meta.env.VITE_SHAREPOINT_FUNCTIONS_URL);
     setLoading(true);
-    setFailed(false);
     setUnconfigured(false);
-
-    if (!baseUrl) {
-      setStatus(null);
-      setEnabled(false);
-      setUnconfigured(true);
-      setLoading(false);
-      return;
-    }
-
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      setStatus(null);
-      setEnabled(false);
-      setFailed(true);
-      setLoading(false);
-      return;
-    }
-
+    setLoadFailed(false);
+    setStatus(null);
+    setAccountEmail(null);
+    setLastSync(null);
     try {
-      const idToken = await currentUser.getIdToken();
-      const endpoint = `${baseUrl.replace(/\/+$/, "")}/sharepoint_connection_status`;
-      const response = await fetch(endpoint, {
-        method: "GET",
-        headers: { Authorization: `Bearer ${idToken}` },
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("status_request_failed");
-
-      const data = (await response.json()) as StatusResponse;
+      const data = await getConnectionStatus();
       const rawStatus = data.status;
       setStatus(
         typeof rawStatus === "string" && ALLOWED_STATUSES.includes(rawStatus)
@@ -137,11 +132,17 @@ export default function IntegrationsSection() {
       setEnabled(data.enabled === true);
       setAccountEmail(readText(data.accountEmail));
       setLastSync(readText(data.lastSuccessfulSyncAt));
-    } catch {
+    } catch (error) {
       setStatus(null);
-      setAccountEmail(null);
-      setLastSync(null);
-      setFailed(true);
+      setEnabled(false);
+      if (
+        error instanceof SharePointApiError &&
+        error.code === "integration_unconfigured"
+      ) {
+        setUnconfigured(true);
+      } else {
+        setLoadFailed(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -151,9 +152,90 @@ export default function IntegrationsSection() {
     void loadStatus();
   }, [loadStatus]);
 
+  const handleStart = useCallback(async () => {
+    setStarting(true);
+    setStartFailed(false);
+    try {
+      const authorizationUrl = await startOAuth();
+      window.location.assign(authorizationUrl);
+    } catch {
+      setStartFailed(true);
+      addToast(START_ERROR, "error");
+    } finally {
+      setStarting(false);
+    }
+  }, [addToast]);
+
+  const handleDisconnect = useCallback(async () => {
+    setDisconnecting(true);
+    setDisconnectFailed(false);
+    try {
+      await apiDisconnect();
+      setDisconnectOpen(false);
+      await loadStatus();
+      addToast(DISCONNECT_SUCCESS, "success");
+    } catch {
+      setDisconnectFailed(true);
+      addToast(DISCONNECT_ERROR, "error");
+    } finally {
+      setDisconnecting(false);
+    }
+  }, [addToast, loadStatus]);
+
   const meta = status === null ? UNKNOWN_META : STATUS_META[status];
   const showIdentity =
     status === "connected" || status === "syncing" || status === "problems";
+
+  const connectButton = (
+    <Button
+      variant="default"
+      size="sm"
+      className="min-h-11"
+      disabled={starting}
+      aria-busy={starting}
+      onClick={() => void handleStart()}
+    >
+      {starting ? "Conectando conta Microsoft…" : "Conectar conta Microsoft"}
+    </Button>
+  );
+
+  const disconnectButton = (disabled = false) => (
+    <AlertDialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
+      <AlertDialogTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 text-destructive"
+            disabled={disabled || disconnecting}
+          />
+        }
+      >
+        Desconectar conta Microsoft
+      </AlertDialogTrigger>
+      <AlertDialogContent className="p-5">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Desconectar conta Microsoft?</AlertDialogTitle>
+          <AlertDialogDescription className="text-xs">
+            Isso remove apenas as credenciais desta integração. Os documentos já
+            sincronizados e a autoria original serão preservados.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="bg-transparent mt-3">
+          <AlertDialogCancel variant="secondary" disabled={disconnecting}>
+            Manter conexão
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => void handleDisconnect()}
+            disabled={disconnecting}
+          >
+            Desconectar conta Microsoft
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 
   return (
     <SettingsSection
@@ -211,11 +293,9 @@ export default function IntegrationsSection() {
               Integração não configurada. Defina a URL da função de status do
               SharePoint para exibir o estado da conexão.
             </p>
-          ) : failed ? (
+          ) : loadFailed ? (
             <div className="flex flex-col items-start gap-2">
-              <p className="text-sm text-foreground">
-                Não foi possível carregar o status da conexão. Tente novamente.
-              </p>
+              <p className="text-sm text-foreground">{STATUS_LOAD_ERROR}</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -226,30 +306,65 @@ export default function IntegrationsSection() {
               </Button>
             </div>
           ) : status === null ? (
-            <p className="text-sm text-muted-foreground">
-              Não foi possível determinar o status desta conexão.
-            </p>
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível determinar o status desta conexão.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => void loadStatus()}
+              >
+                Recarregar status da conexão
+              </Button>
+            </div>
           ) : status === "disabled" ? (
-            <p className="text-sm text-muted-foreground">
-              Integração desativada. Ative a integração para conectar uma conta
-              Microsoft.
-            </p>
-          ) : status === "disconnected" ? (
             <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Integração desativada. Ative a integração para conectar uma conta
+                Microsoft.
+              </p>
+              <div className="flex flex-wrap items-start gap-2">{connectButton}</div>
+            </div>
+          ) : status === "disconnected" ? (
+            <div className="space-y-3">
               <Cloud size={24} className="text-muted-foreground" aria-hidden="true" />
               <p className="text-sm text-foreground">Nenhuma conta conectada</p>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Conecte sua conta Microsoft para sincronizar documentos com o
                 SharePoint. Documentos já sincronizados permanecem disponíveis.
               </p>
+              {startFailed && (
+                <p className="text-xs text-destructive font-medium">{START_ERROR}</p>
+              )}
+              <div className="flex flex-wrap items-start gap-2">{connectButton}</div>
+            </div>
+          ) : status === "problems" ? (
+            <div className="space-y-3">
+              <Alert variant="destructive">
+                <AlertTriangle aria-hidden="true" />
+                <AlertTitle>Conexão com SharePoint expirada ou revogada</AlertTitle>
+                <AlertDescription>
+                  A conexão com o SharePoint expirou ou foi revogada. Conecte
+                  novamente para continuar. A autoria dos documentos já
+                  sincronizados não será alterada.
+                </AlertDescription>
+              </Alert>
+              {showIdentity && accountEmail && (
+                <p className="text-sm text-foreground truncate" title={accountEmail}>
+                  Conectado como {accountEmail}
+                </p>
+              )}
+              <div className="flex flex-wrap items-start gap-2">
+                {connectButton}
+                {disconnectButton(true)}
+              </div>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {showIdentity && accountEmail && (
-                <p
-                  className="text-sm text-foreground truncate"
-                  title={accountEmail}
-                >
+                <p className="text-sm text-foreground truncate" title={accountEmail}>
                   Conectado como {accountEmail}
                 </p>
               )}
@@ -258,12 +373,30 @@ export default function IntegrationsSection() {
                   {formatSync(lastSync)}
                 </p>
               )}
-              {status === "problems" && (
-                <p className="text-xs text-destructive leading-relaxed">
-                  A conexão com o SharePoint expirou ou foi revogada. Conecte
-                  novamente para continuar. A autoria dos documentos já
-                  sincronizados não será alterada.
+              {status === "syncing" && (
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Sincronização em andamento. A desconexão estará disponível ao
+                  concluir.
                 </p>
+              )}
+              <div className="flex flex-wrap items-start gap-2">
+                {disconnectButton(status === "syncing")}
+              </div>
+              {disconnectFailed && (
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-xs text-destructive font-medium">
+                    {DISCONNECT_ERROR}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={disconnecting}
+                    onClick={() => void handleDisconnect()}
+                  >
+                    Repetir desconexão da conta Microsoft
+                  </Button>
+                </div>
               )}
             </div>
           )}
