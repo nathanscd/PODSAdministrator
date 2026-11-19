@@ -35,6 +35,21 @@ OAUTH_STATUS_PENDING = "pending"
 OAUTH_STATUS_CONSUMED = "consumed"
 SHAREPOINT_CONNECTION_FIELD = "sharepointConnection"
 CONNECTION_STATUS_CONNECTED = "connected"
+CONNECTION_STATUS_PROBLEMS = "problems"
+CONNECTION_STATUSES = (
+    "disabled",
+    "disconnected",
+    "connected",
+    "syncing",
+    CONNECTION_STATUS_PROBLEMS,
+)
+STATUS_RECONNECT_REASON = "reconnect_required"
+
+# Only these MSAL codes prove the cached refresh credential can no longer be
+# used. Anything else is transport noise and must not reclassify the binding.
+_TOKEN_FAILURE_CODES = frozenset(
+    {"invalid_grant", "expired_token", "consent_required", "interaction_required"}
+)
 
 _AUTHORITY_HOSTS = frozenset({"login.microsoftonline.com"})
 
@@ -148,8 +163,113 @@ class _FirestoreOAuthStore:
     ) -> dict[str, Any]:
         return self._repo.save_token_envelope(company_id, purpose, envelope)
 
+    def get_token_envelope(self, company_id: str, purpose: str) -> dict[str, Any] | None:
+        try:
+            return self._repo.get_token_envelope(company_id, purpose)
+        except sharepoint_store.NotFoundError:
+            return None
+
     def save_settings(self, company_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         return self._repo.save_settings(company_id, payload)
+
+
+def _connection_text(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _log_status_outcome(outcome: str, ctx: Any | None = None) -> None:
+    fields: dict[str, Any] = {
+        "endpoint": "sharepoint_connection_status",
+        "outcome": outcome,
+    }
+    if ctx is not None:
+        fields["uid_hash"] = logging_utils.hash_identifier(ctx.uid)
+    logging_utils.log_event(logger, "sharepoint_connection_status", **fields)
+
+
+def get_connection_status(
+    ctx: Any,
+    store: Any | None = None,
+    msal_module: Any | None = None,
+    settings: config.SharePointSettings | None = None,
+) -> dict[str, Any]:
+    """Return the backend-owned connection projection, refreshing token state.
+
+    Only the closed status enum, the backend-owned email/timestamp and a
+    generic reconnect reason leave this function. No Microsoft error string,
+    token, cache, tenant or object id is ever returned or logged.
+    """
+    repository = store if store is not None else _FirestoreOAuthStore()
+    adapter = msal_module if msal_module is not None else _default_msal()
+    disabled: dict[str, Any] = {"enabled": False, "status": "disabled"}
+    try:
+        document = repository.get_settings(ctx.company_id)
+    except sharepoint_store.NotFoundError:
+        return dict(disabled)
+    except Exception:
+        _log_status_outcome("store_unavailable", ctx)
+        return {"enabled": False, "status": CONNECTION_STATUS_PROBLEMS}
+
+    connection = (
+        document.get(SHAREPOINT_CONNECTION_FIELD) if isinstance(document, Mapping) else None
+    )
+    if not isinstance(connection, Mapping):
+        return dict(disabled)
+
+    stored = connection.get("status")
+    if stored == "disabled" or connection.get("enabled") is not True:
+        return dict(disabled)
+
+    status = stored if stored in CONNECTION_STATUSES else CONNECTION_STATUS_PROBLEMS
+    payload: dict[str, Any] = {"enabled": True, "status": status}
+    account_email = _connection_text(connection.get("accountEmail"))
+    if account_email is not None:
+        payload["accountEmail"] = account_email
+    sync_at = _connection_text(connection.get("lastSuccessfulSyncAt"))
+    if sync_at is not None:
+        payload["lastSuccessfulSyncAt"] = sync_at
+
+    if status != CONNECTION_STATUS_CONNECTED:
+        return payload
+
+    # A persisted "connected" binding is revalidated against the encrypted
+    # cache. Only known refresh/consent failures reclassify it as problems;
+    # transport failures and missing envelopes never alter the binding.
+    try:
+        envelope = repository.get_token_envelope(ctx.company_id, MSAL_CACHE_PURPOSE)
+        if not isinstance(envelope, Mapping):
+            return payload
+        serialized = crypto.decrypt_blob(envelope, ctx.company_id, MSAL_CACHE_PURPOSE)
+        if not isinstance(serialized, str) or not serialized:
+            return payload
+        effective_settings = settings if settings is not None else config.get_settings()
+        client = adapter.build_confidential_client(effective_settings, serialized)
+        result = adapter.acquire_token_silent(client, effective_settings)
+    except (crypto.CryptoError, config.ConfigurationError):
+        return payload
+    except Exception:
+        return payload
+
+    if not isinstance(result, Mapping):
+        return payload
+    error = result.get("error")
+    if not isinstance(error, str) or error.strip().lower() not in _TOKEN_FAILURE_CODES:
+        return payload
+
+    # Preserve the entire binding and mutate only the status field: no account
+    # switching, no identity overwrite and no fabricated timestamps.
+    updated = dict(connection)
+    updated["status"] = CONNECTION_STATUS_PROBLEMS
+    try:
+        repository.save_settings(
+            ctx.company_id, {SHAREPOINT_CONNECTION_FIELD: updated}
+        )
+    except Exception:
+        _log_status_outcome("status_persist_failed", ctx)
+    payload["status"] = CONNECTION_STATUS_PROBLEMS
+    payload["reason"] = STATUS_RECONNECT_REASON
+    _log_status_outcome("reconnect_required", ctx)
+    return payload
 
 
 def start_oauth_flow(
