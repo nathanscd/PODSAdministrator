@@ -12,6 +12,7 @@ from firebase_functions import https_fn, options
 import auth
 import config
 import logging_utils
+import oauth
 import responses
 import validation
 from responses import ErrorKind
@@ -22,8 +23,9 @@ AUTHENTICATED_ENDPOINTS = (
     "sharepoint_me",
     "sharepoint_upload_intent",
     "sharepoint_connection_status",
+    "sharepoint_oauth_start",
 )
-# Reserved for the protocol-level OAuth callback (not implemented by this plan).
+# The protocol-level form_post callback is the only public endpoint exception.
 PUBLIC_ENDPOINTS = ("sharepoint_oauth_callback",)
 
 logger = logging.getLogger(__name__)
@@ -303,6 +305,55 @@ def sharepoint_connection_status(request: Any) -> Any:
         logger,
         "sharepoint_connection_status",
         endpoint="sharepoint_connection_status",
+        status=status,
+        outcome="success",
+        uid_hash=logging_utils.hash_identifier(ctx.uid),
+    )
+    return responses.to_https_response((status, body, headers))
+
+
+@https_fn.on_request(
+    region="southamerica-east1",
+    memory=options.MemoryOption.MB_256,
+    timeout_sec=30,
+    min_instances=0,
+    max_instances=10,
+)
+@_authenticated
+def sharepoint_oauth_start(request: Any) -> Any:
+    if request.method != "POST":
+        return responses.to_https_response(
+            responses.private_error(ErrorKind.INVALID_REQUEST, status=405)
+        )
+
+    ctx: auth.AuthContext = request.auth_context
+    try:
+        authorization_url = oauth.start_oauth_flow(ctx)
+    except config.ConfigurationError:
+        logging_utils.log_event(
+            logger,
+            "sharepoint_oauth_start",
+            endpoint="sharepoint_oauth_start",
+            outcome="configuration_unavailable",
+            uid_hash=logging_utils.hash_identifier(ctx.uid),
+        )
+        return responses.to_https_response(responses.private_error(ErrorKind.INTERNAL))
+    except oauth.OAuthError:
+        logging_utils.log_event(
+            logger,
+            "sharepoint_oauth_start",
+            endpoint="sharepoint_oauth_start",
+            outcome="flow_unavailable",
+            uid_hash=logging_utils.hash_identifier(ctx.uid),
+        )
+        return responses.to_https_response(responses.private_error(ErrorKind.INTERNAL))
+
+    result = responses.private_json({"authorizationUrl": authorization_url}, status=200)
+    status, body, headers = result
+    logging_utils.log_event(
+        logger,
+        "sharepoint_oauth_start",
+        endpoint="sharepoint_oauth_start",
         status=status,
         outcome="success",
         uid_hash=logging_utils.hash_identifier(ctx.uid),

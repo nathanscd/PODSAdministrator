@@ -123,8 +123,16 @@ def main_module(monkeypatch):
         sys.modules.pop("main", None)
 
 
-def _patch_start(main_module, monkeypatch, store, msal):
-    monkeypatch.setattr(main_module.oauth, "start_oauth_flow", lambda ctx: _start(ctx, store, msal))
+def _patch_start(main_module, monkeypatch, store, msal, settings):
+    monkeypatch.setattr(
+        main_module.auth, "resolve_auth_context", lambda *_args, **_kwargs: _context()
+    )
+    original = oauth.start_oauth_flow
+
+    def _stub(ctx):
+        return original(ctx, settings=settings, store=store, msal_module=msal)
+
+    monkeypatch.setattr(main_module.oauth, "start_oauth_flow", _stub)
 
 
 def _start(ctx, store, msal, settings=None):
@@ -178,12 +186,16 @@ def test_response_and_transaction_never_contain_sensitive_values(fake_settings):
     url = _start(_context(), store, msal, settings=fake_settings)
     document = next(iter(store.transactions.values()))
 
-    joined = url + json.dumps(document)
     state, nonce = msal.calls[0][1], msal.calls[0][2]
-    assert state not in joined
-    assert nonce not in joined
-    assert SYNTHETIC_CODE_VERIFIER in document["flow"]  # backend-only Firestore field
+    # State, nonce and PKCE verifier exist only in the short-lived backend
+    # transaction (MSAL needs them to redeem). They never reach the URL.
+    assert state in document["flow"].values()
+    assert nonce in document["flow"].values()
+    assert state not in url
+    assert nonce not in url
+    assert SYNTHETIC_CODE_VERIFIER in document["flow"].values()
     assert SYNTHETIC_CODE_VERIFIER not in url
+    joined = url + json.dumps(document)
     assert SYNTHETIC_SECRET not in joined
     assert "access_token" not in joined
     assert "serialized_cache" not in joined
@@ -218,7 +230,7 @@ def test_non_https_authorization_url_is_refused(fake_settings):
 
 def test_start_endpoint_returns_only_authorization_url(main_module, monkeypatch, fake_settings):
     store, msal = _FakeStore(), _FakeMsal()
-    _patch_start(main_module, monkeypatch, store, msal)
+    _patch_start(main_module, monkeypatch, store, msal, fake_settings)
 
     response = main_module.sharepoint_oauth_start(
         _Request(headers={"Authorization": "Bearer token-value"})
@@ -236,6 +248,7 @@ def test_start_endpoint_rejects_non_post(main_module, monkeypatch, method):
     def must_not_start(*_args, **_kwargs):
         raise AssertionError("start must not run for a non-POST request")
 
+    monkeypatch.setattr(main_module.auth, "resolve_auth_context", lambda *_a, **_k: _context())
     monkeypatch.setattr(main_module.oauth, "start_oauth_flow", must_not_start)
 
     response = main_module.sharepoint_oauth_start(
@@ -251,6 +264,7 @@ def test_start_endpoint_requires_firebase_bearer(main_module, monkeypatch):
     def must_not_start(*_args, **_kwargs):
         raise AssertionError("start must not run for an unauthenticated request")
 
+    monkeypatch.setattr(main_module.auth, "resolve_auth_context", must_not_start)
     monkeypatch.setattr(main_module.oauth, "start_oauth_flow", must_not_start)
 
     response = main_module.sharepoint_oauth_start(_Request(headers={}))
