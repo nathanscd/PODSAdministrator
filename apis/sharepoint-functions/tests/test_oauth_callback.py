@@ -241,6 +241,97 @@ def test_transaction_is_consumed_before_redemption(firebase_stub, fake_settings)
     assert store.transactions[prepared["state_hash"]]["status"] == "consumed"
 
 
+def test_success_redirects_to_settings_without_sensitive_parameters(
+    firebase_stub, fake_settings, valid_key_b64, monkeypatch
+):
+    monkeypatch.setenv("SHAREPOINT_TOKEN_CRYPTO_KEY_V1", valid_key_b64)
+    store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph()
+    prepared = _prepare(store, msal, fake_settings)
+
+    response = _callback(store, msal, graph, fake_settings, prepared["fields"])
+
+    assert response.status == 302
+    assert response.headers["location"] == "/settings"
+    assert "?" not in response.headers["location"]
+    for value in (SYNTHETIC_CODE, prepared["state"], prepared["nonce"], SYNTHETIC_ACCESS):
+        assert value not in response.body
+        assert value not in response.headers["location"]
+    _assert_private(response)
+
+
+def test_encrypted_cache_and_connection_are_persisted_without_last_sync(
+    firebase_stub, fake_settings, valid_key_b64, monkeypatch
+):
+    monkeypatch.setenv("SHAREPOINT_TOKEN_CRYPTO_KEY_V1", valid_key_b64)
+    store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph()
+    prepared = _prepare(store, msal, fake_settings)
+
+    _callback(store, msal, graph, fake_settings, prepared["fields"])
+
+    envelope = store.tokens["msal-cache-v1"]
+    assert envelope["algorithm"] == "AES-256-GCM"
+    assert envelope["keyVersion"] == fake_settings.active_crypto_key_version
+    assert envelope["ciphertext_b64"] != SYNTHETIC_CACHE
+    assert SYNTHETIC_CACHE not in json.dumps(envelope)
+    connection = store.settings["sharepointConnection"]
+    assert connection["enabled"] is True
+    assert connection["status"] == "connected"
+    assert connection["firebaseUid"] == "uid-start-1"
+    assert connection["msObjectId"] == "ms-object-id"
+    assert connection["msTenantId"] == "test-tenant-id"
+    assert connection["accountEmail"] == "graph-user@example.test"
+    assert connection["connectedAt"]
+    assert "lastSuccessfulSyncAt" not in connection
+    assert store.events == ["token_envelope", "settings"]
+
+
+def test_graph_403_falls_back_to_id_token_email(
+    firebase_stub, fake_settings, valid_key_b64, monkeypatch
+):
+    monkeypatch.setenv("SHAREPOINT_TOKEN_CRYPTO_KEY_V1", valid_key_b64)
+    store, msal = _FakeStore(), _FakeMsal()
+    prepared = _prepare(
+        store,
+        msal,
+        fake_settings,
+        claims_overrides={"preferred_username": "claims@example.test"},
+    )
+    graph = _FakeGraph(error="graph_http_403")
+
+    response = _callback(store, msal, graph, fake_settings, prepared["fields"])
+
+    assert response.status == 302
+    assert store.settings["sharepointConnection"]["accountEmail"] == "claims@example.test"
+
+
+def test_graph_transport_error_is_refused_without_credential(
+    firebase_stub, fake_settings, valid_key_b64, monkeypatch
+):
+    monkeypatch.setenv("SHAREPOINT_TOKEN_CRYPTO_KEY_V1", valid_key_b64)
+    store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph(error="graph_transport_error")
+    prepared = _prepare(store, msal, fake_settings)
+
+    response = _callback(store, msal, graph, fake_settings, prepared["fields"])
+
+    _assert_refused(response, store)
+
+
+def test_scope_constant_is_not_widened():
+    import msal_client
+
+    assert msal_client.SHAREPOINT_SCOPES == (
+        "Files.ReadWrite",
+        "Sites.Read.All",
+        "offline_access",
+    )
+    source = (
+        importlib.import_module("msal_client").__file__
+    )
+    text = open(source, encoding="utf-8").read() if source else ""
+    for banned in ("User.Read", "Directory.Read", "app-only"):
+        assert banned not in text
+
+
 def test_tampered_state_is_refused_without_redeeming(firebase_stub, fake_settings):
     store, msal, graph = _FakeStore(), _FakeMsal(), _FakeGraph()
     prepared = _prepare(store, msal, fake_settings)
