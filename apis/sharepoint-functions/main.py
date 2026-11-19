@@ -20,6 +20,7 @@ AUTHENTICATED_ENDPOINTS = (
     "sharepoint_me",
     "sharepoint_upload_intent",
     "sharepoint_connection_status",
+    "sharepoint_set_enabled",
     "sharepoint_oauth_start",
     "sharepoint_disconnect",
 )
@@ -258,6 +259,63 @@ def sharepoint_connection_status(request: Any) -> Any:
         logger,
         "sharepoint_connection_status",
         endpoint="sharepoint_connection_status",
+        status=status,
+        outcome="success",
+        uid_hash=logging_utils.hash_identifier(ctx.uid),
+    )
+    return responses.to_https_response((status, body, headers))
+
+
+@https_fn.on_request(
+    region="southamerica-east1",
+    memory=options.MemoryOption.MB_256,
+    timeout_sec=30,
+    min_instances=0,
+    max_instances=10,
+)
+@_authenticated
+def sharepoint_set_enabled(request: Any) -> Any:
+    if request.method != "POST":
+        return responses.to_https_response(
+            responses.private_error(ErrorKind.INVALID_REQUEST, status=405)
+        )
+
+    ctx: auth.AuthContext = request.auth_context
+    body_json = request.get_json(silent=True)
+    if (
+        not isinstance(body_json, dict)
+        or "enabled" not in body_json
+        or not isinstance(body_json["enabled"], bool)
+    ):
+        logging_utils.log_event(
+            logger,
+            "sharepoint_set_enabled",
+            endpoint="sharepoint_set_enabled",
+            outcome="invalid_request",
+            uid_hash=logging_utils.hash_identifier(ctx.uid),
+        )
+        return responses.to_https_response(
+            responses.private_error(ErrorKind.INVALID_REQUEST)
+        )
+
+    try:
+        payload = oauth.set_integration_enabled(ctx, body_json["enabled"])
+    except Exception:
+        logging_utils.log_event(
+            logger,
+            "sharepoint_set_enabled",
+            endpoint="sharepoint_set_enabled",
+            outcome="state_update_unavailable",
+            uid_hash=logging_utils.hash_identifier(ctx.uid),
+        )
+        return responses.to_https_response(responses.private_error(ErrorKind.INTERNAL))
+
+    result = responses.private_json(payload, status=200)
+    status, body, headers = result
+    logging_utils.log_event(
+        logger,
+        "sharepoint_set_enabled",
+        endpoint="sharepoint_set_enabled",
         status=status,
         outcome="success",
         uid_hash=logging_utils.hash_identifier(ctx.uid),

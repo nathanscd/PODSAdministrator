@@ -34,6 +34,8 @@ MSAL_CACHE_PURPOSE = "msal-cache-v1"
 OAUTH_STATUS_PENDING = "pending"
 OAUTH_STATUS_CONSUMED = "consumed"
 SHAREPOINT_CONNECTION_FIELD = "sharepointConnection"
+CONNECTION_STATUS_DISABLED = "disabled"
+CONNECTION_STATUS_DISCONNECTED = "disconnected"
 CONNECTION_STATUS_CONNECTED = "connected"
 CONNECTION_STATUS_PROBLEMS = "problems"
 CONNECTION_STATUSES = (
@@ -379,6 +381,58 @@ def disconnect(
     )
     _log_disconnect_outcome("success", ctx)
     return {"enabled": False, "status": "disconnected"}
+
+
+def _log_enabled_outcome(outcome: str, ctx: Any | None = None) -> None:
+    fields: dict[str, Any] = {
+        "endpoint": "sharepoint_set_enabled",
+        "outcome": outcome,
+    }
+    if ctx is not None:
+        fields["uid_hash"] = logging_utils.hash_identifier(ctx.uid)
+    logging_utils.log_event(logger, "sharepoint_set_enabled", **fields)
+
+
+def set_integration_enabled(
+    ctx: Any, enabled: bool, store: Any | None = None
+) -> dict[str, Any]:
+    """Flip only the integration flag and its status projection.
+
+    Credentials, token envelopes, token documents and business documents are
+    neither read nor written here. Re-enabling keeps a stored non-disabled
+    status when one exists; otherwise the binding starts as ``disconnected``
+    so the UI can offer an explicit OAuth start. Only booleans and the closed
+    status enum leave this function.
+    """
+    if not isinstance(enabled, bool):
+        raise ValueError("enabled must be a bool")
+
+    repository = store if store is not None else _FirestoreOAuthStore()
+    try:
+        document = repository.get_settings(ctx.company_id)
+    except sharepoint_store.NotFoundError:
+        document = {}
+
+    connection = (
+        document.get(SHAREPOINT_CONNECTION_FIELD) if isinstance(document, Mapping) else None
+    )
+    binding = dict(connection) if isinstance(connection, Mapping) else {}
+
+    if enabled:
+        prior_status = binding.get("status")
+        binding["status"] = (
+            prior_status
+            if prior_status in CONNECTION_STATUSES
+            and prior_status != CONNECTION_STATUS_DISABLED
+            else CONNECTION_STATUS_DISCONNECTED
+        )
+    else:
+        binding["status"] = CONNECTION_STATUS_DISABLED
+    binding["enabled"] = enabled
+
+    repository.save_settings(ctx.company_id, {SHAREPOINT_CONNECTION_FIELD: binding})
+    _log_enabled_outcome("success", ctx)
+    return {"enabled": enabled, "status": binding["status"]}
 
 
 def start_oauth_flow(
