@@ -46,7 +46,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
         </div>
       </div>
 
-      {actions && <div className="relative z-10 flex items-center gap-3 shrink-0">{actions}</div>}
+      {actions && <div className="relative z-10 flex items-center gap-3 shrink-0 pointer-events-auto">{actions}</div>}
     </div>
   );
 };

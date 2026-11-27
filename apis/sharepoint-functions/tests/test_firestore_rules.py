@@ -51,6 +51,7 @@ DATATEM_READ_ONLY = [
 SHAREPOINT_DENY_ALL = [
     "datatemIntegration",
     "sharepointSettings",
+    "sharepointFiles",
     "sharepointTokens",
     "sharepointOAuthTransactions",
     "sharepointQueue",

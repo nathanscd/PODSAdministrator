@@ -119,6 +119,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /sharepointFiles/{docId} {
+      allow read, write: if false;
+    }
+
     match /sharepointTokens/{docId} {
       allow read, write: if false;
     }

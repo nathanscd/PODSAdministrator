@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+﻿import { useState, useEffect, useMemo } from 'react';
 import {
   collection,
   query,
@@ -18,6 +18,7 @@ import { Opportunity, TaskTracker, CalendarEvent, QuickTask } from '../types';
 import { useLang } from '../contexts/LangContext';
 import { logAction } from '../utils/systemLogger';
 import { sendNotification } from '../utils/notificationSystem';
+import { getTaskAssigneeIds } from './useTodo';
 
 export const useWorkspace = () => {
   const { user, userGroup, isAdmin } = useAuth();
@@ -31,7 +32,7 @@ export const useWorkspace = () => {
   const [myAssignedTasks, setMyAssignedTasks] = useState<
     { task: any; pageId: string; pageTitle: string }[]
   >([]);
-  const [usersList, setUsersList] = useState<{ id: string; name: string }[]>([]);
+  const [usersList, setUsersList] = useState<{ id: string; name: string; email?: string; photoURL?: string }[]>([]);
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
@@ -53,6 +54,8 @@ export const useWorkspace = () => {
         s.docs.map((d) => ({
           id: d.id,
           name: d.data().displayName || d.data().name || t.workspace.status.unknown,
+          email: d.data().email || d.data().userEmail || d.data().mail || "",
+          photoURL: d.data().photoURL || d.data().photoUrl || d.data().avatar || d.data().avatarUrl || d.data().image || d.data().picture || undefined,
         }))
       );
     });
@@ -89,7 +92,7 @@ export const useWorkspace = () => {
         if (page.type === 'board' || page.type === 'kanban' || !page.type) {
           if (page.tasks) {
             Object.values(page.tasks).forEach((task: any) => {
-              if (task.assignedTo === myUid && task.status !== 'done') {
+              if (getTaskAssigneeIds(task).includes(myUid) && task.status !== 'done') {
                 tasks.push({
                   task: task,
                   pageId: doc.id,
@@ -226,7 +229,7 @@ export const useWorkspace = () => {
 
   const saveEvent = async () => {
     if (!newEventTitle.trim() || !newEventDate || !auth.currentUser) {
-      addToast('Título e Data são obrigatórios', 'error');
+      addToast('TÃ­tulo e Data sÃ£o obrigatÃ³rios', 'error');
       return;
     }
 
@@ -455,3 +458,5 @@ export const useWorkspace = () => {
     t,
   };
 };
+
+

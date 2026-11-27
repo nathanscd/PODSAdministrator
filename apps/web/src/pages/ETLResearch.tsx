@@ -95,7 +95,7 @@ export default function EtlResearch() {
 
   return (
     <PageTransition>
-      <div className="space-y-6 relative overflow-hidden font-sans">
+      <div className="space-y-6 p-10 relative overflow-hidden font-sans">
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[var(--accent-color)] rounded-full blur-[200px] opacity-10 pointer-events-none" />
 
         <header className="mb-12 relative z-10">

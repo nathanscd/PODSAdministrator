@@ -2,6 +2,7 @@ import React from 'react';
 import { Draggable } from '@hello-pangea/dnd';
 import { CheckCircle2, Circle, AlignLeft } from 'lucide-react';
 import { Task } from '../../types';
+import { getTaskAssignees, type TaskAssignee } from '../../hooks/useTodo';
 
 interface TodoCardProps {
   task: Task;
@@ -9,6 +10,7 @@ interface TodoCardProps {
   isDoneColumn: boolean;
   toggleTaskCompletion: (e: React.MouseEvent, taskId: string) => void;
   onClick: () => void;
+  usersList?: TaskAssignee[];
 }
 
 export const TodoCard: React.FC<TodoCardProps> = ({
@@ -17,7 +19,9 @@ export const TodoCard: React.FC<TodoCardProps> = ({
   isDoneColumn,
   toggleTaskCompletion,
   onClick,
+  usersList = [],
 }) => {
+  const assignees = getTaskAssignees(task, usersList);
   return (
     <Draggable draggableId={task.id} index={index}>
       {(provided, snapshot) => (
@@ -88,15 +92,32 @@ export const TodoCard: React.FC<TodoCardProps> = ({
               </p>
 
               <div className="flex items-center justify-between mt-2">
-                <div className="flex items-center gap-2">
-                  {task.assignedName && task.assignedTo && (
-                    <div className="flex items-center gap-1.5 bg-[var(--bg-app)] px-2 py-1 rounded-lg border border-[var(--border-color)]">
-                      <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-[7px] text-white font-black">
-                        {task.assignedName.charAt(0)}
+                <div className="flex items-center -space-x-1.5">
+                  {assignees.slice(0, 3).map((person) =>
+                    person.photoURL ? (
+                      <img
+                        key={person.id}
+                        src={person.photoURL}
+                        alt={person.name}
+                        title={person.name}
+                        className="w-5 h-5 rounded-full border-2 border-[var(--card-bg)] object-cover"
+                      />
+                    ) : (
+                      <div
+                        key={person.id}
+                        title={person.name}
+                        className="w-5 h-5 rounded-full border-2 border-[var(--card-bg)] bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-[7px] text-white font-black"
+                      >
+                        {(person.name || '?').charAt(0).toUpperCase()}
                       </div>
-                      <span className="text-[8px] font-black uppercase text-[var(--text-secondary)] truncate max-w-[70px]">
-                        {task.assignedName.split(' ')[0]}
-                      </span>
+                    ),
+                  )}
+                  {assignees.length > 3 && (
+                    <div
+                      title={assignees.slice(3).map((person) => person.name).join(', ')}
+                      className="w-5 h-5 rounded-full border-2 border-[var(--card-bg)] bg-[var(--bg-app)] flex items-center justify-center text-[7px] font-black text-[var(--text-secondary)]"
+                    >
+                      +{assignees.length - 3}
                     </div>
                   )}
                 </div>

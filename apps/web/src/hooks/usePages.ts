@@ -5,7 +5,11 @@ import {
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { db, auth } from "../firebase";
-import { Page, PageType } from "../types";
+import {
+  createEmptySpreadsheet,
+  toStoredSpreadsheet,
+} from "../utils/spreadsheet";
+import type { Page, PageType } from "../types";
 
 export function usePages() {
   const [pages, setPages] = useState<Page[]>([]);
@@ -72,8 +76,14 @@ export function usePages() {
 
   const createPage = async (title: string = "", type: PageType = "document", templateData: any = {}) => {
     if (!currentUser) return null;
+    const defaultTitles: Partial<Record<PageType, string>> = {
+      board: "Novo Quadro",
+      presentation: "Nova Apresentação",
+      spreadsheet: "Nova Planilha",
+      document: "Nova Anotação",
+    };
     const docRef = await addDoc(collection(db, "pages"), {
-      title: title || (type === "board" ? "Novo Quadro" : "Nova Página"),
+      title: title || defaultTitles[type] || "Nova Página",
       type,
       ownerId: currentUser.uid,
       ownerName: currentUser.displayName || "Membro",
@@ -88,7 +98,22 @@ export function usePages() {
           "col-3": { id: "col-3", title: "Concluído", taskIds: [] },
         },
         columnOrder: templateData.columnOrder || ["col-1", "col-2", "col-3"],
-      } : { content: templateData.content || "" })
+      } : { content: templateData.content || "" }),
+      ...(type === "presentation" ? {
+        slides: templateData.slides || [
+          {
+            id: `slide-${Date.now()}`,
+            title: "Novo slide",
+            body: "Descreva aqui as ideias principais.",
+            notes: "",
+            layout: "title" as const,
+            background: "aurora",
+          },
+        ],
+      } : {}),
+      ...(type === "spreadsheet" ? {
+        sheet: toStoredSpreadsheet(templateData.sheet ?? createEmptySpreadsheet()),
+      } : {}),
     });
     return docRef.id;
   };

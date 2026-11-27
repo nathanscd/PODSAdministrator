@@ -68,6 +68,10 @@ class OAuthValidationError(OAuthError):
     """The callback failed one or more required validations."""
 
 
+class DelegatedTokenError(OAuthError):
+    """No backend-owned delegated Graph token is available."""
+
+
 def _hash(value: str) -> str:
     if not isinstance(value, str) or not value:
         raise OAuthError("invalid_hash_input")
@@ -181,6 +185,9 @@ class _FirestoreOAuthStore:
 
     def save_settings(self, company_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         return self._repo.save_settings(company_id, payload)
+
+
+FirestoreOAuthStore = _FirestoreOAuthStore
 
 
 def _connection_text(value: Any) -> str | None:
@@ -315,6 +322,48 @@ def get_connection_status(
     payload["reason"] = STATUS_RECONNECT_REASON
     _log_status_outcome("reconnect_required", ctx)
     return payload
+
+
+def get_delegated_graph_token(
+    ctx: Any,
+    store: Any | None = None,
+    msal_module: Any | None = None,
+    settings: config.SharePointSettings | None = None,
+) -> str:
+    connection = get_connection_status(ctx, store, msal_module, settings)
+    if connection.get("status") != CONNECTION_STATUS_CONNECTED:
+        raise DelegatedTokenError("connection_required")
+
+    repository = store if store is not None else _FirestoreOAuthStore()
+    adapter = msal_module if msal_module is not None else _default_msal()
+    try:
+        envelope = repository.get_token_envelope(ctx.company_id, MSAL_CACHE_PURPOSE)
+        if not isinstance(envelope, Mapping):
+            raise DelegatedTokenError("delegated_read_unavailable")
+        serialized = crypto.decrypt_blob(envelope, ctx.company_id, MSAL_CACHE_PURPOSE)
+        if not isinstance(serialized, str) or not serialized:
+            raise DelegatedTokenError("delegated_read_unavailable")
+        effective_settings = settings if settings is not None else config.get_settings()
+        client = adapter.build_confidential_client(effective_settings, serialized)
+        result = adapter.acquire_token_silent(client, effective_settings)
+    except DelegatedTokenError:
+        raise
+    except (crypto.CryptoError, config.ConfigurationError):
+        raise DelegatedTokenError("delegated_read_unavailable") from None
+    except Exception:
+        raise DelegatedTokenError("delegated_read_unavailable") from None
+
+    if not isinstance(result, Mapping):
+        raise DelegatedTokenError("delegated_read_unavailable")
+    error = result.get("error")
+    if error in _TOKEN_FAILURE_CODES:
+        raise DelegatedTokenError("delegated_read_unavailable")
+    access_token = result.get("access_token")
+    if not isinstance(access_token, str) or not access_token:
+        raise DelegatedTokenError("delegated_read_unavailable")
+
+    _persist_refreshed_cache(repository, adapter, client, envelope, ctx, serialized)
+    return access_token
 
 
 def _log_disconnect_outcome(outcome: str, ctx: Any | None = None) -> None:

@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import { usePageMutations } from "../hooks/usePageMutations";
 import { Page, Task, Column } from "../types";
+import { getTaskAssignees } from "../hooks/useTodo";
 
 interface BoardViewProps {
   page: Page;
@@ -90,7 +91,7 @@ export default function BoardView({ page }: BoardViewProps) {
   const handleAddTask = (columnId: string) => {
     if (!boardData) return;
     const newTaskId = `task-${Date.now()}`;
-    const newTask: Task = { id: newTaskId, content: "Nova tarefa", description: "", assignedTo: "" };
+    const newTask: Task = { id: newTaskId, content: "Nova tarefa", description: "", assignedToIds: [], assignedTo: "" };
     const newState = {
       ...boardData,
       tasks: { ...boardData.tasks, [newTaskId]: newTask },
@@ -198,13 +199,28 @@ export default function BoardView({ page }: BoardViewProps) {
                                 <div className="text-sm text-[var(--text-primary)] mb-3 font-bold leading-relaxed break-words">
                                   {task.content}
                                 </div>
-                                {task.assignedTo && (
-                                  <div className="flex justify-end">
-                                    <span className="text-[10px] font-black uppercase tracking-widest bg-[var(--accent-color)] text-white px-2 py-0.5 rounded-full">
-                                      {task.assignedTo.charAt(0).toUpperCase()}
-                                    </span>
-                                  </div>
-                                )}
+                                {(() => {
+                                  const assignees = getTaskAssignees(task);
+                                  if (assignees.length === 0) return null;
+                                  return (
+                                    <div className="flex justify-end -space-x-1">
+                                      {assignees.slice(0, 3).map((person) => (
+                                        <span
+                                          key={person.id}
+                                          title={person.name}
+                                          className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--card-bg)] bg-[var(--accent-color)] text-[8px] font-black uppercase text-white"
+                                        >
+                                          {(person.name || '?').charAt(0).toUpperCase()}
+                                        </span>
+                                      ))}
+                                      {assignees.length > 3 && (
+                                        <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--card-bg)] bg-[var(--bg-app)] text-[8px] font-black text-[var(--text-secondary)]">
+                                          +{assignees.length - 3}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                                 <button 
                                   onClick={(e) => {
                                     e.stopPropagation();

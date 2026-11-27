@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/untitledui.css";
 
 @theme {
   --color-background: var(--background);
@@ -228,3 +229,43 @@ a:hover {
   box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.12);
 }
 
+
+/* Report print/light enforcement */
+.report-force-light {
+  --background: #fcfcfd;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #ff6a00;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #ff6a00;
+  --accent-foreground: #ffffff;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #ff6a00;
+  --chart-1: #ff6a00;
+  --chart-2: #2563eb;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #8b5cf6;
+  --shadow-subtle: 0 1px 2px 0 rgba(0,0,0,.03), 0 1px 6px -1px rgba(0,0,0,.02);
+  --shadow-card: 0 4px 20px -2px rgba(0,0,0,.05), 0 2px 6px -1px rgba(0,0,0,.03);
+  --shadow-elevation: 0 20px 25px -5px rgba(0,0,0,.08), 0 8px 10px -6px rgba(0,0,0,.04);
+  color-scheme: light;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@media print {
+  body { background: #fff !important; }
+  .report-force-light { box-shadow: none !important; }
+  .pdf-page { break-after: page; page-break-after: always; margin: 0 !important; box-shadow: none !important; }
+}

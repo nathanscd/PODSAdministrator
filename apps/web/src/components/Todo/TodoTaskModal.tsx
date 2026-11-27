@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, User, Calendar, AlignLeft, Trash2, Check, AlertCircle } from 'lucide-react';
 import { Task } from '../../types';
+import { getTaskAssigneeIds, getTaskAssignees, type TaskAssignee } from '../../hooks/useTodo';
 
 interface TodoTaskModalProps {
   isOpen: boolean;
@@ -12,7 +13,7 @@ interface TodoTaskModalProps {
     columns: Record<string, any>;
     columnOrder: string[];
   } | null;
-  usersList: { id: string; name: string }[];
+  usersList: TaskAssignee[];
   updateTaskDetails: (id: string, updates: Partial<Task>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
   t: any;
@@ -30,7 +31,7 @@ export const TodoTaskModal: React.FC<TodoTaskModalProps> = ({
 }) => {
   const [localContent, setLocalContent] = useState('');
   const [localDescription, setLocalDescription] = useState('');
-  const [localAssignedTo, setLocalAssignedTo] = useState('');
+  const [localAssignedIds, setLocalAssignedIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +41,7 @@ export const TodoTaskModal: React.FC<TodoTaskModalProps> = ({
     if (task && isOpen) {
       setLocalContent(task.content || '');
       setLocalDescription(task.description || '');
-      setLocalAssignedTo(task.assignedTo || '');
+      setLocalAssignedIds(getTaskAssigneeIds(task));
       setError(null);
     }
   }, [task, isOpen, taskId]);
@@ -56,7 +57,14 @@ export const TodoTaskModal: React.FC<TodoTaskModalProps> = ({
       const updates: Partial<Task> = {};
       if (localContent !== task.content) updates.content = localContent;
       if (localDescription !== task.description) updates.description = localDescription;
-      if (localAssignedTo !== task.assignedTo) updates.assignedTo = localAssignedTo;
+      const currentIds = getTaskAssigneeIds(task);
+      const sameAssignees =
+        currentIds.length === localAssignedIds.length &&
+        currentIds.every((id, index) => id === localAssignedIds[index]);
+      if (!sameAssignees) {
+        updates.assignedToIds = localAssignedIds;
+        updates.assignedTo = localAssignedIds[0] || '';
+      }
 
       if (Object.keys(updates).length > 0) {
         await updateTaskDetails(taskId, updates);
@@ -89,12 +97,17 @@ export const TodoTaskModal: React.FC<TodoTaskModalProps> = ({
     }
   };
 
+  const currentIds = getTaskAssigneeIds(task);
   const hasChanges =
     localContent !== task.content ||
     localDescription !== task.description ||
-    localAssignedTo !== task.assignedTo;
+    currentIds.length !== localAssignedIds.length ||
+    currentIds.some((id, index) => id !== localAssignedIds[index]);
 
-  const assignedUser = usersList.find((u) => u.id === localAssignedTo);
+  const assignedUsers = getTaskAssignees(
+    { assignedToIds: localAssignedIds },
+    usersList,
+  );
 
   return (
     <AnimatePresence>
@@ -156,39 +169,73 @@ export const TodoTaskModal: React.FC<TodoTaskModalProps> = ({
                           <User size={14} className="text-[var(--accent-color)]" />
                           {t.todoPage.ui.assignee}
                         </label>
-                        <div className="relative group">
-                          <select
-                            value={localAssignedTo}
-                            onChange={(e) => setLocalAssignedTo(e.target.value)}
-                            disabled={isSaving}
-                            className="w-full bg-[var(--bg-app)] border border-[var(--border-color)] rounded-2xl px-5 py-4 text-sm text-[var(--text-primary)] font-bold outline-none focus:border-[var(--accent-color)] focus:ring-1 focus:ring-[var(--accent-color)]/20 cursor-pointer appearance-none hover:border-[var(--accent-color)]/50 transition-all disabled:opacity-50"
-                          >
-                            <option value="">{t.todoPage.ui.unassigned}</option>
-                            {usersList.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.name}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-secondary)]">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                            </svg>
-                          </div>
+                        <div className="max-h-40 space-y-1 overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-2">
+                          {usersList.map((u) => {
+                            const checked = localAssignedIds.includes(u.id);
+                            return (
+                              <label
+                                key={u.id}
+                                className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                                  checked
+                                    ? 'bg-[var(--accent-color)]/10'
+                                    : 'hover:bg-[var(--accent-color)]/5'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={isSaving}
+                                  onChange={() =>
+                                    setLocalAssignedIds((current) =>
+                                      current.includes(u.id)
+                                        ? current.filter((id) => id !== u.id)
+                                        : [...current, u.id],
+                                    )
+                                  }
+                                  className="accent-[var(--accent-color)]"
+                                />
+                                {u.photoURL ? (
+                                  <img
+                                    src={u.photoURL}
+                                    alt={u.name}
+                                    className="h-5 w-5 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[var(--accent-color)] to-[var(--accent-color)]/60 text-[9px] font-black text-white">
+                                    {u.name.charAt(0)}
+                                  </div>
+                                )}
+                                <span className="truncate">{u.name}</span>
+                              </label>
+                            );
+                          })}
                         </div>
-                        {assignedUser && (
-                          <motion.div
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="flex items-center gap-2 p-3 bg-[var(--accent-color)]/10 rounded-lg border border-[var(--accent-color)]/20"
-                          >
-                            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[var(--accent-color)] to-[var(--accent-color)]/60 flex items-center justify-center text-white text-xs font-black">
-                              {assignedUser.name.charAt(0)}
-                            </div>
-                            <span className="text-xs font-bold text-[var(--text-primary)]">
-                              {assignedUser.name}
-                            </span>
-                          </motion.div>
+                        {assignedUsers.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {assignedUsers.map((person) => (
+                              <span
+                                key={person.id}
+                                className="flex items-center gap-1 rounded-full bg-[var(--accent-color)]/10 px-2 py-1 text-[10px] font-bold text-[var(--text-primary)]"
+                              >
+                                {person.photoURL ? (
+                                  <img
+                                    src={person.photoURL}
+                                    alt={person.name}
+                                    className="h-4 w-4 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent-color)] text-[8px] text-white">
+                                    {person.name.charAt(0)}
+                                  </span>
+                                )}
+                                {person.name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-[var(--text-secondary)] opacity-70">
+                            {t.todoPage.ui.unassigned}
+                          </div>
                         )}
                       </div>
 

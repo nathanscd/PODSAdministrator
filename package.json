@@ -27,6 +27,14 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "cn": "^0.5.2"
+    "@untitledui/icons": "^0.0.23",
+    "cn": "^0.5.2",
+    "react-aria": "^3.53.1",
+    "react-aria-components": "^1.22.1",
+    "tailwind-merge": "^3.7.1"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.1": true,
+    "protobufjs@7.6.2": true
   }
 }

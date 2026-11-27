@@ -12,8 +12,10 @@ __all__ = [
     "ERROR_MESSAGES",
     "ApiError",
     "private_json",
+    "private_bytes",
     "private_error",
     "to_https_response",
+    "to_https_bytes_response",
     "safety_headers_present",
 ]
 
@@ -111,6 +113,25 @@ def private_json(
     return (status, payload, headers)
 
 
+def private_bytes(
+    payload: bytes,
+    content_type: str,
+    status: int = 200,
+    extra_headers: Mapping[str, str] | None = None,
+) -> tuple[int, bytes, dict[str, str]]:
+    headers = dict(PRIVATE_NO_STORE_HEADERS)
+    headers["content-type"] = content_type
+    if extra_headers:
+        canonical = {key.lower(): key for key in headers}
+        for key, value in extra_headers.items():
+            existing = canonical.get(key.lower())
+            if existing is not None and headers[existing] != value:
+                raise ValueError("cannot override private response header: " + existing)
+            canonical[key.lower()] = key
+            headers[key] = value
+    return (status, payload, headers)
+
+
 def private_error(
     kind: ErrorKind,
     status: int | None = None,
@@ -137,6 +158,17 @@ def to_https_response(result: tuple[int, Any, dict[str, str]]) -> Any:
         headers=headers,
         mimetype="application/json",
     )
+
+
+def to_https_bytes_response(result: tuple[int, bytes, dict[str, str]]) -> Any:
+    status, body, headers = result
+    try:
+        from firebase_functions.https.https_fn import Response
+    except ImportError:
+        raise RuntimeError(
+            "firebase_functions is required for to_https_response but is not installed"
+        ) from None
+    return Response(body, status=status, headers=headers, mimetype=headers.get("content-type"))
 
 
 def safety_headers_present(headers: Mapping[str, str] | None) -> bool:

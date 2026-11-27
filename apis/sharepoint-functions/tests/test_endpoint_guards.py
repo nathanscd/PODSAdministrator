@@ -80,8 +80,11 @@ def test_authenticated_endpoints_matches_discovered_handlers(tree):
     assert authenticated == discovered - public
 
 
-def test_public_endpoints_reserves_only_the_oauth_callback(tree):
-    assert _assigned_tuple(tree, "PUBLIC_ENDPOINTS") == ("sharepoint_oauth_callback",)
+def test_public_endpoints_reserve_only_oauth_callbacks(tree):
+    assert _assigned_tuple(tree, "PUBLIC_ENDPOINTS") == (
+        "sharepoint_oauth_callback",
+        "google_drive_oauth_callback",
+    )
 
 
 def test_authenticated_decorator_is_defined_and_applied_by_name(tree):
@@ -140,3 +143,65 @@ def test_handler_source_has_no_unsafe_error_interpolation(tree):
     banned = ("error.message", "str(exc)", "traceback")
     for token in banned:
         assert token not in source
+
+
+def _on_request_decorator(node: ast.FunctionDef) -> ast.Call:
+    calls = [
+        decorator
+        for decorator in node.decorator_list
+        if isinstance(decorator, ast.Call)
+        and _decorator_name(decorator).endswith("on_request")
+    ]
+    assert len(calls) == 1
+    return calls[0]
+
+
+def _secret_tokens(node: ast.FunctionDef) -> list[str]:
+    keywords = {keyword.arg: keyword.value for keyword in _on_request_decorator(node).keywords}
+    secrets = keywords.get("secrets")
+    assert isinstance(secrets, (ast.List, ast.Tuple))
+    tokens: list[str] = []
+    for item in secrets.elts:
+        if isinstance(item, ast.Constant) and isinstance(item.value, str):
+            tokens.append(item.value)
+        elif isinstance(item, ast.Attribute):
+            tokens.append(item.attr)
+        elif isinstance(item, ast.Name):
+            tokens.append(item.id)
+    return tokens
+
+
+def test_storage_handlers_bind_r2_secrets(tree):
+    expected = {"sharepoint_file_upload", "sharepoint_files", "sharepoint_file_content"}
+    for node in _handlers(tree):
+        if node.name not in expected:
+            continue
+        tokens = _secret_tokens(node)
+        assert "DEFAULT_R2_ACCESS_KEY_ENV" in tokens
+        assert "DEFAULT_R2_SECRET_KEY_ENV" in tokens
+
+
+def test_graph_and_oauth_handlers_bind_required_secrets(tree):
+    expected = {
+        "sharepoint_remote_upload": {"DEFAULT_MS_CLIENT_SECRET_ENV", "TOKEN_KEY_V1"},
+        "sharepoint_remote_file_content": {"DEFAULT_MS_CLIENT_SECRET_ENV", "TOKEN_KEY_V1"},
+        "sharepoint_connection_status": {"TOKEN_KEY_V1"},
+        "sharepoint_documents": {"TOKEN_KEY_V1"},
+        "sharepoint_disconnect": {"DEFAULT_MS_CLIENT_SECRET_ENV", "TOKEN_KEY_V1"},
+        "sharepoint_oauth_callback": {"DEFAULT_MS_CLIENT_SECRET_ENV", "TOKEN_KEY_V1"},
+        "google_drive_oauth_start": set(),
+        "google_drive_oauth_callback": {
+            "DEFAULT_GOOGLE_CLIENT_SECRET_ENV",
+            "TOKEN_KEY_V1",
+        },
+        "google_drive_connection_status": {"TOKEN_KEY_V1"},
+        "google_drive_set_enabled": {"TOKEN_KEY_V1"},
+        "google_drive_disconnect": {"TOKEN_KEY_V1"},
+    }
+    seen: set[str] = set()
+    for node in _handlers(tree):
+        if node.name not in expected:
+            continue
+        seen.add(node.name)
+        assert set(_secret_tokens(node)) == expected[node.name]
+    assert seen == set(expected)

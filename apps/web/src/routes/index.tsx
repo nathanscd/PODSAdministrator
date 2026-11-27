@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { usePlatform } from "../core/providers/PlatformProvider";
 import PrivateRoute from "../components/PrivateRoute";
 import Layout from "../components/Layout";
@@ -10,7 +10,7 @@ const RegisterPage = lazy(() => import("../pages/Auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("../pages/Auth/ForgotPasswordPage"));
 const Initial = lazy(() => import("../pages/Initial"));
 const ProfilePage = lazy(() => import("../pages/ProfilePage"));
-const WorkspacePage = lazy(() => import("../pages/WorkspacePage"));
+const NotesWorkspacePage = lazy(() => import("../pages/NotesWorkspacePage"));
 const PagesDashboard = lazy(() => import("../pages/PagesDashboard"));
 const TodoDashboard = lazy(() => import("../pages/TodoDashboard"));
 const TodoPages = lazy(() => import("../pages/ToDoPage"));
@@ -30,6 +30,9 @@ const ChipControl = lazy(() => import("../pages/ChipControl"));
 const Reports = lazy(() => import("../pages/Reports"));
 const ETLResearch = lazy(() => import("../pages/ETLResearch"));
 const SettingsPage = lazy(() => import("../pages/SettingsPage"));
+const DocumentsPage = lazy(() => import("../pages/DocumentsPage"));
+const PresentationsPage = lazy(() => import("../pages/PresentationsPage"));
+const SpreadsheetsPage = lazy(() => import("../pages/SpreadsheetsPage"));
 const Testbooks = lazy(() => import("../pages/Testbooks"));
 const TestbookEditor = lazy(() => import("../pages/TestbookEditor"));
 const PantheonTestbook = lazy(() => import("../pages/testbooks/PantheonTestbook"));
@@ -58,10 +61,11 @@ function AppRoutes() {
           <Route element={<Layout />}>
             <Route index element={<Initial />} />
             <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/page/:pageId" element={<WorkspacePage />} />
+            <Route path="/page/:pageId" element={<NotesWorkspacePage />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/AMIWinLossReport" element={<AMIWinLossReport />} />
-            <Route path="/paginas" element={<PagesDashboard />} />
+            <Route path="/paginas" element={<Navigate to="/documentos" replace />} />
+            <Route path="/documentos" element={<PagesDashboard />} />
             <Route path="/todo" element={<TodoDashboard />} />
             <Route path="/todo/:pageId" element={<TodoPages />} />
             <Route path="/opportunities" element={<OpportunityPage />} />
@@ -78,6 +82,9 @@ function AppRoutes() {
             <Route path="/changelog" element={<ChangelogPage />} />
             <Route path="/admin" element={<AdminUsersPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/documents" element={<DocumentsPage />} />
+            <Route path="/apresentacoes" element={<PresentationsPage />} />
+            <Route path="/planilhas" element={<SpreadsheetsPage />} />
             <Route path="/construction" element={<UnderConstruction />} />
             {modules.map((module) =>
               module.routes?.map((route) => <Route key={`${module.key}-${route}`} path={route} element={<Initial />} />),

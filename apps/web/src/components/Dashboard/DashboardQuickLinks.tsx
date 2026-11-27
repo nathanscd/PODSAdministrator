@@ -8,7 +8,10 @@ import {
   FileSearch,
   Earth,
   FileText,
+  FileSpreadsheet,
   Folder,
+  FolderOpen,
+  Presentation,
   CardSim,
   Book,
   Phone,
@@ -54,9 +57,24 @@ export const DashboardQuickLinks: React.FC<DashboardQuickLinksProps> = ({
       icon: <Earth size={24} strokeWidth={2.5} />,
     },
     {
-      label: 'Documents',
-      path: '/templates',
+      label: 'Documentos',
+      path: '/documentos',
       icon: <FileText size={24} strokeWidth={2.5} />,
+    },
+    {
+      label: 'Arquivos conectados',
+      path: '/documents',
+      icon: <FolderOpen size={24} strokeWidth={2.5} />,
+    },
+    {
+      label: 'Apresentações',
+      path: '/apresentacoes',
+      icon: <Presentation size={24} strokeWidth={2.5} />,
+    },
+    {
+      label: 'Planilhas',
+      path: '/planilhas',
+      icon: <FileSpreadsheet size={24} strokeWidth={2.5} />,
     },
     {
       label: t.samples,

@@ -70,7 +70,7 @@ export default function Comparacao() {
 
   return (
     <PageTransition>
-      <div className="space-y-6 relative overflow-hidden font-sans">
+      <div className="space-y-6 relative p-10 overflow-hidden font-sans">
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[var(--accent-color)] rounded-full blur-[200px] opacity-10 pointer-events-none" />
 
         <header className="mb-10 relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">

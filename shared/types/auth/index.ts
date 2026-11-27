@@ -1,4 +1,4 @@
-import { BaseEntity, Theme } from '../index';
+import { BaseEntity, Theme } from "../index";
 
 export interface Company extends BaseEntity {
   name: string;
@@ -34,6 +34,7 @@ export interface TenantRole extends BaseEntity {
 }
 
 export interface TenantUser extends BaseEntity {
+  uid: string;
   email: string;
   displayName: string;
   photoURL?: string;

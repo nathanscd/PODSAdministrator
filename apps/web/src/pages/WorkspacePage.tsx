@@ -5,11 +5,13 @@ import { onAuthStateChanged } from "firebase/auth";
 import { db, auth } from "../firebase";
 import { usePageMutations } from "../hooks/usePageMutations";
 import BoardView from "../components/BoardView";
-import { Page } from "../types";
+import DocumentEditorMenubar from "../components/DocumentEditorMenubar";
+import type { Page } from "../types";
 import Toolbar from "../components/Toolbar";
 import { useLang } from "../contexts/LangContext";
 import { useEditor, EditorContent } from "@tiptap/react";
-import { Extension, GlobalAttributes, RawCommands } from '@tiptap/core'
+import { Extension } from '@tiptap/core'
+import type { GlobalAttributes, RawCommands } from '@tiptap/core'
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Underline from "@tiptap/extension-underline";
@@ -24,9 +26,11 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image"; 
 import Link from "@tiptap/extension-link"; 
-import Suggestion, { SuggestionOptions } from '@tiptap/suggestion';
-import tippy, { Instance } from 'tippy.js';
-import { Globe, Lock, ChevronLeft, Save, Share2, History, MoreVertical } from "lucide-react";
+import Suggestion from '@tiptap/suggestion';
+import type { SuggestionOptions } from '@tiptap/suggestion';
+import tippy from 'tippy.js';
+import type { Instance } from 'tippy.js';
+import { Globe, Lock, ChevronLeft, Share2, History, MoreVertical } from "lucide-react";
 import { useTitle } from "../hooks/useTitle";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -199,7 +203,7 @@ export default function WorkspacePage() {
              editor.commands.setContent(data.content || "");
         }
       } else {
-        navigate("/paginas");
+        navigate("/documentos");
       }
     });
   }, [pageId, editor, authLoading, navigate]);
@@ -215,6 +219,13 @@ export default function WorkspacePage() {
             setIsSaving(false);
         }
     }, 1000);
+  };
+
+  const handleSave = async () => {
+    if (!pageId || !editor) return;
+    setIsSaving(true);
+    await updatePage(pageId, { content: editor.getHTML(), title: localTitle });
+    setIsSaving(false);
   };
 
   const getThemeStyles = (theme: string | undefined) => {
@@ -236,22 +247,33 @@ export default function WorkspacePage() {
   return (
     <div className="main overflow-hidden flex flex-col h-screen bg-[var(--bg-app)] relative" data-lenis-prevent>
       
+      {page.type === 'document' && (
+        <DocumentEditorMenubar
+          editor={editor}
+          title={localTitle}
+          pageTheme={page.theme || 'light'}
+          onSave={handleSave}
+          onThemeChange={(theme) => updatePage(pageId!, { theme })}
+          onOpenDocuments={() => navigate("/documentos")}
+        />
+      )}
+
       {/* PREMIUM HEADER */}
-      <nav className="h-16 px-8 flex pb-5 items-center sticky justify-between border-b border-white/5 backdrop-blur-3xl bg-[var(--bg-app)]/40 z-50 shrink-0">
+      <nav className="h-16 px-8 flex pb-5 items-center sticky top-10 justify-between border-b border-white/5 backdrop-blur-3xl bg-[var(--bg-app)]/40 z-50 shrink-0">
         <div className="flex items-center w-full">
-          <button onClick={() => navigate("/paginas")} className=" mr-5 flex items-center justify-center text-[var(--text-primary)] transition-all cursor-pointer">
+          <button onClick={() => navigate("/documentos")} className=" mr-5 flex items-center justify-center text-[var(--text-primary)] transition-all cursor-pointer">
             <ChevronLeft size={20} />
           </button>
           
           <div className="flex items-center justify-between flex-1">
             <div className="flex flex-col">
                 <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/40">
-                   <span className="cursor-pointer text-[var(--accent-color)]/50 hover:text-[var(--accent-color)] transition-all duration-500 ease" onClick={() => navigate("/paginas")}>Pages</span>
+                   <span className="cursor-pointer text-[var(--accent-color)]/50 hover:text-[var(--accent-color)] transition-all duration-500 ease" onClick={() => navigate("/documentos")}>Documentos</span>
                    <span className="opacity-20 text-[var(--accent-color)]">/</span>
                    <span className="text-[var(--accent-color)]">{'documento'}</span>
                 </div>
                 <h2 className="text-sm text-[var(--text-primary)] tracking-tight truncate max-w-[400px]">
-                    {localTitle || "Untitled Page"}
+                    {localTitle || "Documento sem título"}
                 </h2>
             </div>
 
@@ -265,7 +287,7 @@ export default function WorkspacePage() {
                     className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-[var(--accent-color)] opacity-60"
                   >
                     <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-color)] animate-pulse" />
-                    Synchronizing...
+                    Salvando...
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -299,9 +321,10 @@ export default function WorkspacePage() {
           </div>
         </div>
       </nav>
-        {page.type === 'document' && (
-            <Toolbar editor={editor} setPageTheme={(t) => updatePage(pageId!, { theme: t })} pageTheme={page.theme || 'light'} />
-        )}
+
+      {page.type === 'document' && (
+        <Toolbar editor={editor} setPageTheme={(t) => updatePage(pageId!, { theme: t })} pageTheme={page.theme || 'light'} />
+      )}
 
       {/* Editor Content Area */}
       <div className={`flex-1 overflow-y-auto custom-scrollbar transition-colors duration-500 relative ${getThemeStyles(page.theme)}`}>
@@ -314,7 +337,7 @@ export default function WorkspacePage() {
             className="w-full text-3xl md:text-4xl border-none outline-none bg-transparent p-0 leading-tight placeholder:opacity-10 tracking-tighter mb-12 focus:ring-0" 
             value={localTitle} 
             onChange={handleTitleChange} 
-            placeholder="NOME DO RELATÓRIO"
+            placeholder="NOME DO DOCUMENTO"
             style={{ color: 'inherit' }} 
           />
           

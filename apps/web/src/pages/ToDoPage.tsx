@@ -1,15 +1,23 @@
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import PageTransition from '../components/PageTransition';
-import { useTodo } from '../hooks/useTodo';
-import { TodoHeader } from '../components/Todo/TodoHeader';
-import { TodoBoard } from '../components/Todo/TodoBoard';
-import { TodoList } from '../components/Todo/TodoList';
-import { TodoTaskModal } from '../components/Todo/TodoTaskModal';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Globe2,
+  LayoutGrid,
+  List,
+  Lock,
+  MoreHorizontal,
+} from "lucide-react";
+import PageTransition from "../components/PageTransition";
+import { useTodo } from "../hooks/useTodo";
+import { TrelloBoard } from "../components/Todo/TrelloBoard";
+import { TodoList } from "../components/Todo/TodoList";
+import { Button } from "../components/ui/button";
+import { Badge } from "../components/ui/badge";
 
 export default function TodoPage() {
   const { pageId } = useParams<{ pageId: string }>();
+  const navigate = useNavigate();
   const {
     page,
     boardTitle,
@@ -28,107 +36,110 @@ export default function TodoPage() {
     updatePage,
     getDoneColumnId,
   } = useTodo(pageId);
-
-  const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"board" | "list">("board");
 
   if (!boardData || !page || !pageId) return null;
 
-  const doneColumnId = getDoneColumnId();
-
-  const handleTaskClick = (taskId: string) => {
-    setSelectedTaskId(taskId);
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setTimeout(() => {
-      setSelectedTaskId(null);
-    }, 300);
-  };
-
   return (
     <PageTransition data-lenis-prevent>
-      <div
-        className="main p-6 min-h-[100vh] md:p-10 flex flex-col bg-[var(--bg-app)] relative"
+      <main
+        className="relative min-h-[calc(100vh-72px)] overflow-hidden bg-[var(card-bg)] px-4 pb-4 pt-5 md:px-7"
         data-lenis-prevent
       >
-        <div className="absolute top-0 right-0 w-[400px] h-full bg-[var(--accent-color)] rounded-full blur-[200px] opacity-10 pointer-events-none z-0" />
-
-        <TodoHeader
-          pageId={pageId}
-          page={page}
-          boardTitle={boardTitle}
-          setBoardTitle={setBoardTitle}
-          updatePage={updatePage}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
-          t={t}
-        />
-
-        <AnimatePresence mode="wait">
-          {viewMode === 'board' ? (
-            <motion.div
-              key="board-view"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex-1 relative z-10 flex flex-col"
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-56" />
+        <header className="relative z-10 mb-5 flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => navigate("/todo")}
+              className="shrink-0 rounded-xl"
             >
-              <TodoBoard
-                boardData={boardData}
-                onDragEnd={onDragEnd}
-                updateColumnTitle={updateColumnTitle}
-                deleteColumn={deleteColumn}
-                addTask={addTask}
-                addColumn={addColumn}
-                toggleTaskCompletion={(e, taskId) => {
-                  const currentColId = Object.keys(boardData.columns).find((id) =>
-                    boardData.columns[id].taskIds.includes(taskId)
-                  );
-                  if (currentColId) toggleTaskCompletion(taskId, currentColId);
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div className="min-w-0">
+              <div className="mb-1 flex items-center gap-2">
+              </div>
+              <input
+                value={boardTitle}
+                onChange={(event) => {
+                  setBoardTitle(event.target.value);
+                  updatePage(pageId, { title: event.target.value });
                 }}
-                onTaskClick={(task) => handleTaskClick(task.id)}
-                doneColumnId={doneColumnId}
-                t={t}
+                placeholder={t.todoPage.defaults.untitled}
+                className="bg-transparent text-xl tracking-tight outline-none md:text-2xl"
               />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="list-view"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="flex-1 overflow-y-auto custom-scrollbar px-2 md:px-10 pb-20 relative z-10"
-            >
-              <TodoList
-                boardData={boardData}
-                doneColumnId={doneColumnId}
-                addTask={addTask}
-                toggleTaskCompletion={(e, taskId, currentColId) =>
-                  toggleTaskCompletion(taskId, currentColId)
-                }
-                onTaskClick={(task) => handleTaskClick(task.id)}
-                deleteTask={deleteTask}
-                t={t}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
 
-        <TodoTaskModal
-          isOpen={isModalOpen}
-          onClose={handleCloseModal}
-          taskId={selectedTaskId}
-          boardData={boardData}
-          usersList={usersList}
-          updateTaskDetails={updateTaskDetails}
-          deleteTask={deleteTask}
-          t={t}
-        />
-      </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant={page.isPublic ? "greenlight" : "secondary"}
+              onClick={() => updatePage(pageId, { isPublic: !page.isPublic })}
+              className=""
+            >
+              {page.isPublic ? (
+                <Globe2 className="h-4 w-4" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              {page.isPublic ? t.todoPage.ui.public : t.todoPage.ui.private}
+            </Button>
+            <div className="flex rounded-xl border border-border bg-card p-1">
+              <Button
+                variant={viewMode === "board" ? "secondary" : "ghost"}
+                size="icon-sm"
+                onClick={() => setViewMode("board")}
+                title="Visão de quadro"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={viewMode === "list" ? "secondary" : "ghost"}
+                size="icon-sm"
+                onClick={() => setViewMode("list")}
+                title="Visão de lista"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
+            <Button variant="outline" size="icon" className="rounded-xl">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </div>
+        </header>
+
+        {viewMode === "board" ? (
+          <TrelloBoard
+            boardData={boardData}
+            usersList={usersList}
+            onDragEnd={onDragEnd}
+            addTask={addTask}
+            addColumn={addColumn}
+            updateColumnTitle={updateColumnTitle}
+            deleteColumn={deleteColumn}
+            updateTaskDetails={updateTaskDetails}
+            deleteTask={deleteTask}
+            toggleTaskCompletion={(taskId, columnId) =>
+              toggleTaskCompletion(taskId, columnId)
+            }
+            doneColumnId={getDoneColumnId()}
+          />
+        ) : (
+          <TodoList
+            boardData={boardData}
+            doneColumnId={getDoneColumnId()}
+            addTask={addTask}
+            toggleTaskCompletion={(event, taskId, columnId) =>
+              toggleTaskCompletion(taskId, columnId)
+            }
+            onTaskClick={(taskId) => {}}
+            deleteTask={deleteTask}
+            usersList={usersList}
+            t={t}
+          />
+        )}
+      </main>
     </PageTransition>
   );
 }

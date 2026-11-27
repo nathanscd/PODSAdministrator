@@ -62,7 +62,7 @@ const ColorDropdown = ({ icon, color, onSelect, label }: any) => {
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute top-full left-0 mt-2 p-3 bg-popover border border-border rounded-xl shadow-xl z-[100] grid grid-cols-5 gap-2 backdrop-blur-xl"
+                        className="absolute top-full left-0 mt-2 p-3 bg-popover border border-border rounded-xl shadow-xl grid grid-cols-5 gap-2 backdrop-blur-xl"
                     >
                         {colors.map(c => (
                             <button 
@@ -119,7 +119,7 @@ export default function Toolbar({ editor, setPageTheme, pageTheme }: ToolbarProp
   const alignmentToggleGroupProps = { type: "single" } as any;
 
   return (
-    <div className="sticky top-0 z-[60] w-full bg-background/80 backdrop-blur-2xl border-b border-border/40 py-2 px-4 flex justify-start lg:justify-center shadow-sm select-none overflow-x-auto no-scrollbar">
+    <div className="sticky top-0 w-full bg-background/80 backdrop-blur-2xl border-b border-border/40 py-2 px-4 flex justify-start lg:justify-center shadow-sm select-none overflow-x-auto no-scrollbar">
       <div className="flex items-center gap-1.5 shrink-0">
         
         {/* History Group */}

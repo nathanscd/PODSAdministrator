@@ -3,6 +3,7 @@ import { Droppable, Draggable } from '@hello-pangea/dnd';
 import { Trash2, Plus } from 'lucide-react';
 import { TodoCard } from './TodoCard';
 import { Column, Task } from '../../types';
+import type { TaskAssignee } from '../../hooks/useTodo';
 
 interface TodoColumnProps {
   column: Column;
@@ -14,6 +15,7 @@ interface TodoColumnProps {
   addTask: (id: string) => void;
   toggleTaskCompletion: (e: React.MouseEvent, taskId: string) => void;
   onTaskClick: (task: Task) => void;
+  usersList?: TaskAssignee[];
   t: any;
 }
 
@@ -27,6 +29,7 @@ export const TodoColumn: React.FC<TodoColumnProps> = ({
   addTask,
   toggleTaskCompletion,
   onTaskClick,
+  usersList = [],
   t,
 }) => {
   return (
@@ -86,6 +89,7 @@ export const TodoColumn: React.FC<TodoColumnProps> = ({
                       isDoneColumn={isDoneColumn}
                       toggleTaskCompletion={(e) => toggleTaskCompletion(e, task.id)}
                       onClick={() => onTaskClick(task)}
+                      usersList={usersList}
                     />
                   ))}
                   {provided.placeholder}

@@ -9,6 +9,7 @@ import { useLang } from "../contexts/LangContext";
 import { useToast } from "../contexts/ToastContext";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { Button } from "@/components/ui/button";
 
 export default function TaskTrackerDetail() {
   const { id } = useParams();
@@ -216,16 +217,17 @@ export default function TaskTrackerDetail() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button 
+            <Button 
+                variant="secondary"
                 onClick={handleExportPDF}
                 disabled={isExporting}
-                className="bg-black text-white px-6 py-3 rounded-xl font-bold uppercase text-xs flex items-center gap-2 hover:scale-105 transition-transform shadow-lg disabled:opacity-50"
+                className=""
             >
                 {isExporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
                 PDF
-            </button>
+            </Button>
 
-            <button 
+            <Button 
                 onClick={() => setIsEditingTask({
                 id: crypto.randomUUID(),
                 task: "", 
@@ -234,10 +236,10 @@ export default function TaskTrackerDetail() {
                 currentEndDate: new Date().toLocaleDateString('en-CA'),
                 priority: "Média", responsible: "", team: "Technical", progress: 0
                 })}
-                className="bg-[var(--accent-color)] text-white px-6 py-3 rounded-xl font-bold uppercase text-xs flex items-center gap-2 hover:scale-105 transition-transform shadow-lg"
+                className=""
             >
                 <Plus size={16} /> {t.trackerDetail.newTask}
-            </button>
+            </Button>
           </div>
         </header>
 

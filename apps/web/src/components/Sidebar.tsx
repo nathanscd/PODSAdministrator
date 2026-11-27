@@ -5,7 +5,7 @@ import { useLang } from "../contexts/LangContext";
 import { useAuth } from "../contexts/AuthContext";
 import { 
   Home, FileText, CheckSquare, BarChart2, 
-  FileSpreadsheet, Layout as LayoutIcon, Search, ListTodo, Building, LogOut, Check
+  FileSpreadsheet, Layout as LayoutIcon, Search, ListTodo, Building, LogOut, Check, FolderOpen
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -37,12 +37,13 @@ export default function Sidebar() {
   const navItems = [
     { to: "/", icon: <Home size={19} />, label: t.sidebar.home, id: 'home' },
     { to: "/task-tracker", icon: <ListTodo size={19} />, label: t.sidebar.taskTrackers, id: 'tasks' },
-    { to: "/paginas", icon: <FileText size={19} />, label: t.sidebar.pages, id: 'pages' },
+    { to: "/documentos", icon: <FileText size={19} />, label: "Documentos", id: 'pages' },
     { to: "/todo", icon: <CheckSquare size={19} />, label: t.sidebar.tasks, id: 'todo' },
     { to: "/opportunities", icon: <BarChart2 size={19} />, label: t.sidebar.opportunities, id: 'opps' },
     { to: "/comparacao", icon: <FileSpreadsheet size={19} />, label: t.sidebar.compareSheets, id: 'compare' },
     { to: "/reports", icon: <LayoutIcon size={19} />, label: t.sidebar.report, id: 'reports' },
     { to: "/pesquisas", icon: <Search size={19} />, label: t.sidebar.etlSearch, id: 'search' },
+    { to: "/documents", icon: <FolderOpen size={19} />, label: "Arquivos conectados", id: 'documents' },
   ];
 
   return (

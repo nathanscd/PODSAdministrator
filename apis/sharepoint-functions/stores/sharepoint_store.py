@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 COL_SETTINGS = "sharepointSettings"
+COL_FILES = "sharepointFiles"
 COL_TOKENS = "sharepointTokens"
 COL_OAUTH_TRANSACTIONS = "sharepointOAuthTransactions"
 COL_QUEUE = "sharepointQueue"
@@ -17,6 +18,7 @@ DEFAULT_SETTINGS_ID = "default"
 
 __all__ = [
     "COL_SETTINGS",
+    "COL_FILES",
     "COL_TOKENS",
     "COL_OAUTH_TRANSACTIONS",
     "COL_QUEUE",
@@ -126,6 +128,40 @@ class SharePointStore:
         merged[TENANT_FIELD] = company_id
         merged["updatedAt"] = _timestamp()
         return self._write(COL_SETTINGS, company_id, DEFAULT_SETTINGS_ID, merged)
+
+    def save_file(self, company_id: str, file_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        document = dict(payload)
+        document["id"] = file_id
+        document["updatedAt"] = _timestamp()
+        if not document.get("createdAt"):
+            document["createdAt"] = document["updatedAt"]
+        return self._write(COL_FILES, company_id, file_id, document)
+
+    def get_file(self, company_id: str, file_id: str) -> dict[str, Any]:
+        return self._read(COL_FILES, company_id, file_id)
+
+    def list_files(self, company_id: str, limit: int = 200) -> list[dict[str, Any]]:
+        query = self._db.collection(COL_FILES).where(TENANT_FIELD, "==", company_id)
+        matches: list[tuple[str, dict[str, Any]]] = []
+        for snapshot in query.stream():
+            data = snapshot.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            document = dict(data)
+            if document.get(TENANT_FIELD) != company_id:
+                continue
+            doc_id = str(getattr(snapshot, "id", ""))
+            matches.append((doc_id, document))
+        matches.sort(
+            key=lambda item: (
+                _order_key(item[1].get("updatedAt")),
+                _order_key(item[1].get("createdAt")),
+                item[0],
+            ),
+            reverse=True,
+        )
+        effective_limit = max(0, int(limit))
+        return [document for _, document in matches[:effective_limit]]
 
     def get_token_envelope(self, company_id: str, purpose: str) -> dict[str, Any]:
         return self._read(COL_TOKENS, company_id, purpose)

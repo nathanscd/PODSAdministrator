@@ -1,198 +1,294 @@
-import { useState, useEffect } from "react";
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore";
-import { db, auth } from "../firebase";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { usePages } from "../hooks/usePages";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import { logAction } from "../utils/systemLogger";
-import { Plus, FileText, Briefcase, StickyNote, Trash2, Globe, User } from "lucide-react";
-import PageTransition from "../components/PageTransition";
-import { Page } from "../types";
-import { useLang } from "../contexts/LangContext";
 import { useTitle } from "../hooks/useTitle";
+import { logAction } from "../utils/systemLogger";
+import { fromStoredSpreadsheet } from "../utils/spreadsheet";
+import {
+  FileSpreadsheet,
+  FileText,
+  Globe,
+  Loader2,
+  Plus,
+  Presentation,
+  Search,
+  Trash2,
+} from "lucide-react";
+import PageTransition from "../components/PageTransition";
+import type { Page, PageType } from "../types";
 import { PageHero } from "../components/ui/page-hero";
-import { EmptyState } from "../components/ui/empty-state";
 import { Button } from "../components/ui/button";
+import { ButtonGroup } from "../components/ui/button-group";
+import { Input } from "../components/ui/input";
+import { EmptyState } from "../components/ui/empty-state";
 import { StatusBadge } from "../components/ui/status-badge";
 
-export default function PagesDashboard() {
-  const [pages, setPages] = useState<Page[]>([]);
-  const [activeTab, setActiveTab] = useState<'personal' | 'opportunities'>('personal');
-  const { isAdmin } = useAuth(); 
+const FILTERS = [
+  {
+    id: "document" as const,
+    label: "Anotações",
+    singular: "anotação",
+    createTitle: "Nova Anotação",
+    icon: FileText,
+    empty: "Nenhuma anotação ainda.",
+  },
+  {
+    id: "presentation" as const,
+    label: "Apresentações",
+    singular: "apresentação",
+    createTitle: "Nova Apresentação",
+    icon: Presentation,
+    empty: "Nenhuma apresentação ainda.",
+  },
+  {
+    id: "spreadsheet" as const,
+    label: "Planilhas",
+    singular: "planilha",
+    createTitle: "Nova Planilha",
+    icon: FileSpreadsheet,
+    empty: "Nenhuma planilha ainda.",
+  },
+];
+
+type DocumentKind = (typeof FILTERS)[number]["id"];
+
+function formatDate(value: unknown): string {
+  const date =
+    value && typeof value === "object" && "toDate" in value
+      ? (value as { toDate: () => Date }).toDate()
+      : value && typeof value === "object" && "seconds" in value
+        ? new Date(Number((value as { seconds: number }).seconds) * 1000)
+        : value instanceof Date
+          ? value
+          : null;
+  return date ? date.toLocaleDateString("pt-BR") : "Sem data";
+}
+
+function pagePreview(page: Page): string {
+  if (page.type === "presentation") {
+    return `${page.slides?.length ?? 1} ${page.slides?.length === 1 ? "slide" : "slides"}`;
+  }
+  if (page.type === "spreadsheet") {
+    const sheet = fromStoredSpreadsheet(page.sheet);
+    const rows = sheet?.rows.length ?? 8;
+    const columns = sheet?.rows[0]?.length ?? 6;
+    return `${rows} linhas × ${columns} colunas`;
+  }
+  const text = page.content?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text ? text.slice(0, 96) : "Anotação sem conteúdo";
+}
+
+function editorPath(page: Page): string {
+  if (page.type === "presentation") return `/apresentacoes?id=${page.id}`;
+  if (page.type === "spreadsheet") return `/planilhas?id=${page.id}`;
+  return `/page/${page.id}`;
+}
+
+export default function DocumentsPage() {
+  const { pages, loading, createPage, deletePage } = usePages();
+  const { isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const { t } = useLang();
-  useTitle(`${t.pages.title} - PODS Administrator`);
+  const [activeKind, setActiveKind] = useState<DocumentKind>("document");
+  const [query, setQuery] = useState("");
+  useTitle("Documentos - PODS Administrator");
 
-  useEffect(() => {
-    if (!auth.currentUser) return;
-    
-    const q = isAdmin 
-      ? query(collection(db, "pages")) 
-      : query(collection(db, "pages"), where("ownerId", "==", auth.currentUser.uid));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs
-        .map(doc => ({ id: doc.id, ...doc.data() } as Page))
-        .filter(page => page.type !== 'board');
-
-      const sortedDocs = docs.sort((a, b) => {
-        const dateA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
-        const dateB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
-        return dateB - dateA; 
-      });
-
-      setPages(sortedDocs);
-    }, (error) => {
-      console.error(error);
-      addToast(t.pages.messages.loadError, "error");
-    });
-
-    return unsubscribe;
-  }, [isAdmin, t]);
-
-  const createNewPage = async () => {
-    if (!auth.currentUser) return;
-    try {
-      const docRef = await addDoc(collection(db, "pages"), {
-        title: t.pages.defaults.newPageTitle,
-        content: "",
-        type: "document", 
-        ownerId: auth.currentUser.uid,
-        ownerName: auth.currentUser.displayName || t.pages.defaults.user,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        isPublic: false,
-        linkedOpportunityId: null
-      });
-      
-      logAction("Criou Página", "Nova Anotação");
-      addToast(t.pages.messages.createdSuccess, "success");
-      navigate(`/page/${docRef.id}`);
-    } catch (error) {
-      addToast(t.pages.messages.createError, "error");
-    }
-  };
-
-  const deletePage = async (e: React.MouseEvent, pageId: string) => {
-    e.stopPropagation();
-    if (confirm(t.pages.messages.confirmDelete)) {
-      try {
-        await deleteDoc(doc(db, "pages", pageId));
-        logAction("Excluiu Página", pageId);
-        addToast(t.pages.messages.deletedSuccess, "info");
-      } catch (error) {
-        addToast(t.pages.messages.deleteError, "error");
-      }
-    }
-  };
-
-  const formatDate = (page: Page) => {
-    const timestamp = page.updatedAt || page.createdAt;
-    if (!timestamp) return t.pages.status.saving; 
-    if (timestamp?.toDate) return timestamp.toDate().toLocaleDateString('pt-BR'); 
-    if (timestamp.seconds) return new Date(timestamp.seconds * 1000).toLocaleDateString('pt-BR');
-    return t.pages.status.noDate;
-  };
-
-  const filteredPages = pages.filter(page => 
-    activeTab === 'personal' ? !page.linkedOpportunityId : !!page.linkedOpportunityId
+  const documents = useMemo(
+    () =>
+      pages
+        .filter((page): page is Page => ["document", "presentation", "spreadsheet"].includes(page.type))
+        .sort((a, b) => {
+          const time = (value: unknown) =>
+            value && typeof value === "object" && "seconds" in value
+              ? Number((value as { seconds: number }).seconds)
+              : 0;
+          return time(b.updatedAt ?? b.createdAt) - time(a.updatedAt ?? a.createdAt);
+        }),
+    [pages],
   );
+
+  const counts = useMemo(
+    () =>
+      FILTERS.reduce(
+        (result, filter) => ({
+          ...result,
+          [filter.id]: documents.filter((page) => page.type === filter.id).length,
+        }),
+        {} as Record<DocumentKind, number>,
+      ),
+    [documents],
+  );
+
+  const visibleDocuments = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase("pt-BR");
+    return documents.filter(
+      (page) =>
+        page.type === activeKind &&
+        (!normalized || page.title.toLocaleLowerCase("pt-BR").includes(normalized)),
+    );
+  }, [activeKind, documents, query]);
+
+  const activeFilter = FILTERS.find((filter) => filter.id === activeKind) ?? FILTERS[0];
+  const EmptyIcon = activeFilter.icon;
+
+  async function handleCreate() {
+    try {
+      const id = await createPage(activeFilter.createTitle, activeKind as PageType);
+      if (!id) {
+        addToast("Entre na sua conta para criar documentos.", "error");
+        return;
+      }
+      void logAction("Criou Documento", activeFilter.createTitle);
+      navigate(
+        activeKind === "presentation"
+          ? `/apresentacoes?id=${id}`
+          : activeKind === "spreadsheet"
+            ? `/planilhas?id=${id}`
+            : `/page/${id}`,
+      );
+    } catch (cause) {
+      console.error("Falha ao criar documento", { kind: activeKind, cause });
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      addToast(`Não foi possível criar o documento: ${detail}`, "error");
+    }
+  }
+
+  async function handleDelete(event: React.MouseEvent, page: Page) {
+    event.stopPropagation();
+    if (!window.confirm(`Excluir "${page.title}"?`)) return;
+    try {
+      await deletePage(page.id);
+      logAction("Excluiu Documento", page.id);
+      addToast("Documento excluído.", "info");
+    } catch {
+      addToast("Não foi possível excluir o documento.", "error");
+    }
+  }
 
   return (
     <PageTransition>
-      <div className="space-y-6">
-        <PageHero
-          title={t.pages.title}
-          description={`${t.pages.subtitle} ${isAdmin ? `(${t.pages.admin})` : ''}`}
-          icon={<FileText className="w-6 h-6 text-[var(--primary)]" />}
-          actions={
-            <Button onClick={createNewPage} className="gap-2">
-              <Plus className="w-4 h-4" />
-              <span>Nova Página</span>
-            </Button>
-          }
-        />
-
-        {/* Tab Controls */}
-        <div className="flex items-center gap-2 border-b border-[var(--border)] pb-2">
-          <Button
-            variant={activeTab === 'personal' ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveTab('personal')}
-            className="gap-2 rounded-xl"
-          >
-            <StickyNote className="w-4 h-4" />
-            <span>{t.pages.tabs.personal}</span>
-          </Button>
-          <Button
-            variant={activeTab === 'opportunities' ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveTab('opportunities')}
-            className="gap-2 rounded-xl"
-          >
-            <Briefcase className="w-4 h-4" />
-            <span>{t.pages.tabs.opportunities}</span>
-          </Button>
-        </div>
-
-        {/* Pages Grid */}
-        {filteredPages.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {filteredPages.map((page) => (
-              <div 
-                key={page.id} 
-                onClick={() => navigate(`/page/${page.id}`)}
-                className="group relative flex flex-col justify-between p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-[var(--shadow-subtle)] hover:border-[var(--primary)]/40 hover:shadow-[var(--shadow-card)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer overflow-hidden h-52"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[var(--primary)]">
-                    <FileText className="w-5 h-5 shrink-0" />
-                    <span className="text-xs font-semibold text-[var(--muted-foreground)] truncate">
-                      {page.ownerName || t.pages.defaults.unknown}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {page.isPublic && (
-                      <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500" title={t.pages.status.public}>
-                        <Globe className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                    <button 
-                      onClick={(e) => deletePage(e, page.id)}
-                      className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="my-auto">
-                  <h3 className="text-base font-bold text-[var(--foreground)] line-clamp-2 tracking-tight group-hover:text-[var(--primary)] transition-colors">
-                    {page.title || t.pages.defaults.untitled}
-                  </h3>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 mt-2 text-[11px] font-medium text-[var(--muted-foreground)]">
-                  <span>{formatDate(page)}</span>
-                  {page.linkedOpportunityId && (
-                    <StatusBadge status="info" label={t.pages.status.linked} dot={false} />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={<FileText className="w-8 h-8 text-[var(--muted-foreground)]" />}
-            title={t.pages.messages.emptyState}
-            description="Crie uma nova página ou anotação para começar a organizar suas ideias no workspace."
-            primaryActionLabel="Criar Página"
-            onPrimaryAction={createNewPage}
+      <div className="min-h-screen bg-[var(--bg-app)] px-6 py-10 md:px-10">
+        <div className="mx-auto w-full max-w-[1400px] space-y-7">
+          <PageHero
+            title="Documentos"
+            description={`Um único lugar para anotações, apresentações e planilhas.${isAdmin ? " (administrador)" : ""}`}
+            icon={<FileText className="h-6 w-6 text-[var(--primary)]" />}
+            actions={
+              <Button onClick={() => void handleCreate()} className="gap-2 rounded-full px-5">
+                <Plus className="h-4 w-4" />
+                {activeFilter.createTitle}
+              </Button>
+            }
           />
-        )}
+
+          <div className="flex flex-col gap-4 rounded-[28px] border border-white/60 bg-card/70 p-4 shadow-[0_18px_60px_-30px_rgba(15,23,42,0.5)] backdrop-blur-xl dark:border-white/10 md:flex-row md:items-center md:justify-between">
+            <ButtonGroup
+              aria-label="Tipo de documento"
+              className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg-app)]/60 p-1.5 md:w-auto"
+            >
+              {FILTERS.map(({ id, label, icon: Icon }) => (
+                <Button
+                  key={id}
+                  type="button"
+                  variant={activeKind === id ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setActiveKind(id)}
+                  aria-pressed={activeKind === id}
+                  className="flex-1 gap-2 rounded-xl px-4 md:flex-none"
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                  <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-[10px] font-semibold">
+                    {counts[id] ?? 0}
+                  </span>
+                </Button>
+              ))}
+            </ButtonGroup>
+
+            <div className="relative w-full md:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`Buscar ${activeFilter.label.toLowerCase()}...`}
+                className="h-10 rounded-2xl border-[var(--border)] bg-[var(--bg-app)]/70 pl-9"
+                aria-label={`Buscar ${activeFilter.label}`}
+              />
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[var(--muted-foreground)]">
+              <Loader2 className="h-4 w-4 animate-spin" /> Carregando documentos...
+            </div>
+          ) : visibleDocuments.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {visibleDocuments.map((page) => {
+                const Icon = activeFilter.icon;
+                return (
+                  <article
+                    key={page.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => navigate(editorPath(page))}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") navigate(editorPath(page));
+                    }}
+                    className="group relative flex min-h-[220px] cursor-pointer flex-col overflow-hidden rounded-[28px] border border-white/60 bg-card/80 p-6 shadow-[0_18px_60px_-30px_rgba(15,23,42,0.55)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-[var(--primary)]/30 hover:shadow-[0_28px_70px_-28px_rgba(15,23,42,0.65)] dark:border-white/10"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--primary)]/20 to-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-inset ring-white/40">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(event) => void handleDelete(event, page)}
+                        className="rounded-full bg-rose-500/10 p-2 text-rose-500 opacity-0 transition-all hover:bg-rose-500 hover:text-white group-hover:opacity-100"
+                        aria-label={`Excluir ${page.title}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="my-auto space-y-2">
+                      <h3 className="line-clamp-2 text-lg font-semibold tracking-tight text-[var(--foreground)]">
+                        {page.title}
+                      </h3>
+                      <p className="line-clamp-2 text-sm text-[var(--muted-foreground)]">
+                        {pagePreview(page)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-[var(--border)] pt-4 text-[11px] font-medium text-[var(--muted-foreground)]">
+                      <span>{formatDate(page.updatedAt ?? page.createdAt)}</span>
+                      <div className="flex items-center gap-2">
+                        {page.isPublic && <Globe className="h-3.5 w-3.5" aria-label="Público" />}
+                        {page.linkedOpportunityId && (
+                          <StatusBadge status="info" label="Vinculado" dot={false} />
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              icon={<EmptyIcon className="h-8 w-8 text-[var(--muted-foreground)]" />}
+              title={query ? "Nenhum resultado" : activeFilter.empty}
+              description={
+                query
+                  ? "Tente outro termo ou limpe a busca."
+                  : `Crie uma ${activeFilter.singular} para começar.`
+              }
+              primaryActionLabel={activeFilter.createTitle}
+              onPrimaryAction={() => void handleCreate()}
+            />
+          )}
+        </div>
       </div>
     </PageTransition>
   );
-}
+}

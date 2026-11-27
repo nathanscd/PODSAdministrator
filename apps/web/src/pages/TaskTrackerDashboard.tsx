@@ -12,6 +12,7 @@ import { useLang } from "../contexts/LangContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTitle } from "../hooks/useTitle";
 import { Input } from "@base-ui/react";
+import { Button } from "@/components/ui/button";
 
 export default function TaskTrackerDashboard() {
   const { user, isAdmin } = useAuth(); 
@@ -171,7 +172,7 @@ export default function TaskTrackerDashboard() {
 
   return (
     <PageTransition>
-      <div className="space-y-6 font-sans">
+      <div className="space-y-6 font-sans p-10">
         
         <header className="flex flex-col md:flex-row  justify-between items-start md:items-end gap-6 mb-12 border-b border-[var(--border-color)] pb-8">
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-2">
@@ -202,13 +203,12 @@ export default function TaskTrackerDashboard() {
               )}
             </div>
 
-            <motion.button 
-              initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
+            <Button
               onClick={() => { setSelectedOppId(""); setShowNewModal(true); }}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[var(--accent-color)] text-white px-6 py-3 rounded-xl font-bold text-sm cursor-pointer border-none shadow-sm hover:shadow-md hover:brightness-110 transition-all"
+              className="2"
             >
               <Plus size={18} /> {t?.trackerDashboard?.newTracker || "New Tracker"}
-            </motion.button>
+            </Button>
           </div>
         </header>
 

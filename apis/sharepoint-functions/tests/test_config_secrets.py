@@ -178,3 +178,109 @@ def test_valid_redirect_uri_is_returned_verbatim(clean_env):
     )
     settings.require_identifiers()
     assert settings.require_redirect_uri() == uri
+
+
+R2_ENV_NAMES = {
+    "SHAREPOINT_R2_ACCOUNT_ID",
+    "SHAREPOINT_R2_BUCKET",
+    "SHAREPOINT_R2_ENDPOINT",
+}
+
+
+def test_r2_identifiers_missing_report_names_only(clean_env) -> None:
+    settings = config.get_settings()
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_r2_identifiers()
+
+    assert R2_ENV_NAMES.issubset(set(exc_info.value.names))
+    assert "r2" not in str(exc_info.value).lower().replace("r2_", "")
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        "",
+        "   ",
+        "http://account.r2.cloudflarestorage.com",
+        "https://*.r2.cloudflarestorage.com",
+    ],
+)
+def test_invalid_r2_endpoint_fails_closed(clean_env, candidate: str) -> None:
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        r2_account_id="synthetic-account",
+        r2_bucket="synthetic-bucket",
+        r2_endpoint=candidate,
+        r2_region="auto",
+    )
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_r2_identifiers()
+
+    assert "SHAREPOINT_R2_ENDPOINT" in exc_info.value.names
+    assert "synthetic" not in str(exc_info.value)
+
+
+def test_valid_r2_endpoint_is_returned_verbatim(clean_env) -> None:
+    endpoint = "https://account.eu.r2.cloudflarestorage.com"
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        r2_account_id="synthetic-account",
+        r2_bucket="synthetic-bucket",
+        r2_endpoint=f"  {endpoint}  ",
+        r2_region="auto",
+    )
+
+    assert settings.require_r2_endpoint() == endpoint
+
+
+def test_storage_provider_fails_closed_on_unknown_value(clean_env) -> None:
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        storage_provider="dropbox",
+    )
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_storage_provider()
+
+    assert exc_info.value.names == ("SHAREPOINT_STORAGE_PROVIDER",)
+
+
+def test_google_identifiers_report_names_without_values(clean_env) -> None:
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+    )
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_google_identifiers()
+
+    assert set(exc_info.value.names) == {
+        "GOOGLE_DRIVE_CLIENT_ID",
+        "GOOGLE_DRIVE_REDIRECT_URI",
+    }
+    assert "synthetic" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize("candidate", ["", "http://app.test/callback", "https://*.test/"])
+def test_invalid_google_redirect_fails_closed(clean_env, candidate: str) -> None:
+    settings = config.SharePointSettings(
+        project_id="test-project",
+        ms_client_id="synthetic-client-id",
+        ms_tenant_id="synthetic-tenant-id",
+        google_client_id="synthetic-google-client",
+        google_redirect_uri=candidate,
+    )
+
+    with pytest.raises(config.MissingConfigError) as exc_info:
+        settings.require_google_identifiers()
+
+    assert "GOOGLE_DRIVE_REDIRECT_URI" in exc_info.value.names

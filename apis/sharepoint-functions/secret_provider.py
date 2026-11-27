@@ -36,6 +36,34 @@ def get_client_secret(settings: SharePointSettings | None = None) -> str:
     return value
 
 
+def get_google_client_secret(settings: SharePointSettings | None = None) -> str:
+    """Return the injected Google OAuth client secret, or fail closed by name."""
+    active = settings if settings is not None else get_settings()
+    name = active.google_client_secret_env
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise SecretUnavailableError(name)
+    return value
+
+
+def get_r2_access_key_id(settings: SharePointSettings | None = None) -> str:
+    active = settings if settings is not None else get_settings()
+    name = active.r2_access_key_env
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise SecretUnavailableError(name)
+    return value
+
+
+def get_r2_secret_access_key(settings: SharePointSettings | None = None) -> str:
+    active = settings if settings is not None else get_settings()
+    name = active.r2_secret_key_env
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise SecretUnavailableError(name)
+    return value
+
+
 def get_crypto_key(
     key_version: int, settings: SharePointSettings | None = None
 ) -> bytes:

@@ -8,6 +8,7 @@ import {
   type ConnectionStatus,
 } from "../services/sharepointApi";
 import { useToast } from "../contexts/ToastContext";
+import GoogleDriveIntegrationSection from "./GoogleDriveIntegrationSection";
 import { Alert, AlertDescription } from "./ui/alert";
 import {
   AlertDialog,
@@ -249,6 +250,7 @@ export default function IntegrationsSection() {
         <AlertDialogFooter className="bg-transparent mt-4">
           <AlertDialogCancel
             ref={cancelRef}
+            size="sm"
             variant="secondary"
             disabled={disconnecting}
           >
@@ -443,6 +445,7 @@ export default function IntegrationsSection() {
           )}
         </div>
       </SettingsGroup>
+      <GoogleDriveIntegrationSection />
     </SettingsSection>
   );
 }

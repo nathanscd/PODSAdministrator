@@ -10,6 +10,43 @@ import { Page, Task, Column } from '../types';
 import { logAction } from '../utils/systemLogger';
 import { sendNotification } from '../utils/notificationSystem';
 
+export type TaskAssignee = {
+  id: string;
+  name: string;
+  photoURL?: string | null;
+};
+
+type TaskWithAssignees = Partial<
+  Pick<Task, 'assignedToIds' | 'assignedTo' | 'assignedName'>
+>;
+
+export const getTaskAssigneeIds = (task: TaskWithAssignees): string[] => {
+  if (Array.isArray(task.assignedToIds)) {
+    return Array.from(
+      new Set(task.assignedToIds.filter((id): id is string => !!id)),
+    );
+  }
+
+  return task.assignedTo ? [task.assignedTo] : [];
+};
+
+export const getTaskAssignees = (
+  task: TaskWithAssignees,
+  usersList: TaskAssignee[] = [],
+): TaskAssignee[] =>
+  getTaskAssigneeIds(task).map((id) => {
+    const person = usersList.find((user) => user.id === id);
+
+    return {
+      id,
+      name:
+        person?.name ||
+        (id === task.assignedTo ? task.assignedName : undefined) ||
+        id,
+      photoURL: person?.photoURL || null,
+    };
+  });
+
 export const useTodo = (pageId: string | undefined) => {
   const { updatePage } = usePages();
   const { user } = useAuth();
@@ -23,17 +60,27 @@ export const useTodo = (pageId: string | undefined) => {
     columns: Record<string, Column>;
     columnOrder: string[];
   } | null>(null);
-  const [usersList, setUsersList] = useState<{ id: string; name: string }[]>([]);
+  const [usersList, setUsersList] = useState<TaskAssignee[]>([]);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'users'), (s) => {
+    const unsub = onSnapshot(collection(db, "users"), (snapshot) => {
       setUsersList(
-        s.docs.map((d) => ({
-          id: d.id,
-          name: d.data().displayName || d.data().name || t.todoPage.defaults.noName,
-        }))
+        snapshot.docs.map((d) => {
+          const data = d.data();
+
+          return {
+            id: d.id,
+            name:
+              data.name ||
+              data.displayName ||
+              data.email ||
+              t.todoPage.defaults.noName,
+            photoURL: data.photoURL || null,
+          };
+        })
       );
     });
+
     return unsub;
   }, [t]);
 
@@ -76,7 +123,7 @@ export const useTodo = (pageId: string | undefined) => {
 
     const startTaskIds = startCol.taskIds.filter((id) => id !== taskId);
     const finishTaskIds = [...finishCol.taskIds, taskId];
-
+ 
     await updatePage(pageId, {
       columns: {
         ...boardData.columns,
@@ -155,6 +202,7 @@ export const useTodo = (pageId: string | undefined) => {
       id: taskId,
       content: t.todoPage.defaults.newTask,
       description: '',
+      assignedToIds: [],
       assignedTo: '',
       assignedName: '',
       status: 'pending',
@@ -233,42 +281,65 @@ export const useTodo = (pageId: string | undefined) => {
   const updateTaskDetails = async (taskId: string, updates: Partial<Task>) => {
     if (!boardData || !pageId) return;
 
+    const currentTask = boardData.tasks[taskId];
     let finalUpdates = { ...updates };
     let logMsg = '';
-    const currentTaskContent =
-      boardData.tasks[taskId]?.content || t.todoPage.defaults.task;
+    const currentTaskContent = currentTask?.content || t.todoPage.defaults.task;
 
-    if (updates.assignedTo !== undefined) {
-      if (updates.assignedTo === '') {
-        finalUpdates.assignedName = '';
+    const hasAssignmentUpdate =
+      updates.assignedToIds !== undefined || updates.assignedTo !== undefined;
+
+    if (hasAssignmentUpdate) {
+      const assignedIds =
+        updates.assignedToIds !== undefined
+          ? Array.from(
+              new Set(
+                (updates.assignedToIds || []).filter(
+                  (id): id is string => !!id,
+                ),
+              ),
+            )
+          : updates.assignedTo
+            ? [updates.assignedTo]
+            : [];
+      const previousIds = getTaskAssigneeIds(currentTask || {});
+      const newIds = assignedIds.filter((id) => !previousIds.includes(id));
+      const nameOf = (id: string) =>
+        usersList.find((person) => person.id === id)?.name ||
+        (id === currentTask?.assignedTo ? currentTask?.assignedName : undefined) ||
+        t.todoPage.defaults.user;
+
+      finalUpdates.assignedToIds = assignedIds;
+      finalUpdates.assignedTo = assignedIds[0] || '';
+      finalUpdates.assignedName = assignedIds[0] ? nameOf(assignedIds[0]) : '';
+
+      if (assignedIds.length === 0) {
         logMsg = t.todoPage.logs.assignmentRemoved;
         addToast(t.todoPage.notifications.removedAssign, 'info');
       } else {
-        const assignedUser = usersList.find((u) => u.id === updates.assignedTo);
-        const userName = assignedUser?.name || t.todoPage.defaults.user;
+        logMsg = `${t.todoPage.logs.assignedTo}: ${assignedIds.map(nameOf).join(', ')}`;
 
-        finalUpdates.assignedName = userName;
-        logMsg = `${t.todoPage.logs.assignedTo}: ${userName}`;
+        for (const id of newIds) {
+          try {
+            await sendNotification(
+              id,
+              t.todoPage.notifications.title,
+              t.todoPage.notifications.body
+                .replace('{user}', user?.displayName || 'Admin')
+                .replace('{task}', currentTaskContent)
+                .replace('{board}', boardTitle),
+              'assignment',
+              `/todo/${pageId}`
+            );
+          } catch (error) {
+            console.error('Erro ao enviar notificação:', error);
+          }
 
-        try {
-          await sendNotification(
-            updates.assignedTo,
-            t.todoPage.notifications.title,
-            t.todoPage.notifications.body
-              .replace('{user}', user?.displayName || 'Admin')
-              .replace('{task}', currentTaskContent)
-              .replace('{board}', boardTitle),
-            'assignment',
-            `/todo/${pageId}`
+          addToast(
+            t.todoPage.notifications.successAssign.replace('{name}', nameOf(id)),
+            'success'
           );
-        } catch (error) {
-          console.error('Erro ao enviar notificação:', error);
         }
-
-        addToast(
-          t.todoPage.notifications.successAssign.replace('{name}', userName),
-          'success'
-        );
       }
     }
 

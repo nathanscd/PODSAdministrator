@@ -5,7 +5,32 @@ export type Fiscalizacao = {
   anoReferencia: number;
 };
 
-export type PageType = 'document' | 'board' | 'kanban' | 'spreadsheet' | 'tracker';
+export type PageType =
+  | "document"
+  | "board"
+  | "kanban"
+  | "spreadsheet"
+  | "presentation"
+  | "tracker";
+
+export interface PresentationSlide {
+  id: string;
+  title: string;
+  body: string;
+  notes: string;
+  layout: "title" | "content" | "split";
+  background: string;
+}
+
+export interface SpreadsheetDocument {
+  name: string;
+  rows: string[][];
+}
+
+export interface SpreadsheetDocumentRecord {
+  name: string;
+  rows: Record<string, string[]>;
+}
 
 export interface Opportunity {
   id: string;
@@ -19,8 +44,8 @@ export interface Opportunity {
   kam: string;
   status: string;
   product: string;
-  priority: 'Baixa' | 'Média' | 'Alta' | 'Crítica';
-  businessStages: string; 
+  priority: "Baixa" | "Média" | "Alta" | "Crítica";
+  businessStages: string;
   reasonWinLoss: string;
   quantity: number;
   scp: number;
@@ -49,10 +74,13 @@ export interface Task {
   id: string;
   content: string;
   description?: string;
+  assignedToIds?: string[];
   assignedTo?: string;
-  assignedName?: string; 
+  assignedName?: string;
   status?: string;
   createdAt?: string;
+  dueDate?: string;
+  priority?: "low" | "medium" | "high";
 }
 
 export interface Column {
@@ -66,30 +94,34 @@ export interface Page {
   type: PageType;
   title: string;
   ownerId: string;
-  ownerName?: string; 
-  isPublic?: boolean; 
-  createdAt: any; 
+  ownerName?: string;
+  isPublic?: boolean;
+  createdAt: any;
   updatedAt: any;
   theme?: string;
   content?: string;
-  
+
   tasks?: Record<string, Task>;
   columns?: Record<string, Column>;
   columnOrder?: string[];
-  
+
   linkedOpportunityId?: string | null;
+  fileId?: string | null;
+  fileKind?: string | null;
+  slides?: PresentationSlide[];
+  sheet?: SpreadsheetDocumentRecord;
 }
 
 export interface TaskItem {
   id: string;
   task: string;
-  startDate: string;     
-  plannedEndDate: string; 
-  currentEndDate: string; 
-  priority: 'Baixa' | 'Média' | 'Alta' | 'Crítica';
+  startDate: string;
+  plannedEndDate: string;
+  currentEndDate: string;
+  priority: "Baixa" | "Média" | "Alta" | "Crítica";
   responsible: string;
-  team: 'Pre-Sales' | 'Post-Sales' | 'Technical' | 'HQ' | 'Sales';
-  progress: number; 
+  team: "Pre-Sales" | "Post-Sales" | "Technical" | "HQ" | "Sales";
+  progress: number;
 }
 
 export interface TaskTracker {
@@ -129,12 +161,12 @@ export interface MonthlySnapshot {
   opportunitiesSnapshot: Opportunity[];
 }
 
-  export interface StrategicItem {
+export interface StrategicItem {
   id: string;
   goal: string;
   qty: string;
   type: "result_2025" | "objective_2026";
-  createdAt: any; 
+  createdAt: any;
 }
 
 export interface Chips {
@@ -145,11 +177,11 @@ export interface Chips {
   projeto: string;
   cliente: string;
   responsavel: string;
-  equipamento: string; 
+  equipamento: string;
   createdAt: any;
 }
 
-export interface Sample{
+export interface Sample {
   id: string;
   nome: string;
   dataLimite: Date;
@@ -158,9 +190,14 @@ export interface Sample{
   projeto: string;
 }
 
-export type CommunicationType = 'NB' | '3G' | '4G' | 'outro';
-export type UtilityType = 'Água' | 'Energia' | 'Gás' | 'Saneamento' | 'Telecomunicações';
-export type ReservationStatus = 'pending' | 'approved' | 'rejected';
+export type CommunicationType = "NB" | "3G" | "4G" | "outro";
+export type UtilityType =
+  | "Água"
+  | "Energia"
+  | "Gás"
+  | "Saneamento"
+  | "Telecomunicações";
+export type ReservationStatus = "pending" | "approved" | "rejected";
 
 export interface Asset {
   id: string;
@@ -201,9 +238,9 @@ export interface CalendarEvent {
   title: string;
   description?: string;
   link?: string;
-  date: string; 
-  time?: string; 
-  type: 'personal' | 'tracker';
+  date: string;
+  time?: string;
+  type: "personal" | "tracker";
   ownerId: string;
   assignedTo?: string;
   assignedName?: string;
@@ -251,7 +288,15 @@ export interface ReportData {
   sources: string[];
 }
 
-export type TestbookModule = 'intro' | 'dispositivos' | 'corte-religue' | 'leitura-demanda' | 'alarmes' | 'parametrizacao' | 'relatorios' | 'diagnosticos';
+export type TestbookModule =
+  | "intro"
+  | "dispositivos"
+  | "corte-religue"
+  | "leitura-demanda"
+  | "alarmes"
+  | "parametrizacao"
+  | "relatorios"
+  | "diagnosticos";
 
 export interface Testbook {
   id: string;
@@ -279,7 +324,7 @@ export interface TestbookModuleContent {
   content: string; // HTML rich text content
   images?: string[]; // URLs to images
   alerts?: {
-    type: 'info' | 'warning' | 'tip' | 'error';
+    type: "info" | "warning" | "tip" | "error";
     title: string;
     content: string;
   }[];
@@ -295,5 +340,3 @@ export interface TestbookEditChange {
   isGlobal: boolean;
   changes: Partial<TestbookModuleContent>;
 }
-
-

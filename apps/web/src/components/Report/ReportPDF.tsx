@@ -1,35 +1,11 @@
-import React from 'react';
-import {
-  Award,
-  ShieldCheck,
-  Map as MapIcon,
-  Globe,
-  Target,
-  Activity,
-  Newspaper,
-  ScrollText,
-  CheckCircle2,
-} from 'lucide-react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-  LabelList,
-} from 'recharts';
+﻿import React from 'react';
+import { Award, BarChart3, Briefcase, Globe2, Map as MapIcon, ShieldCheck, Target, Trophy } from 'lucide-react';
 import { Opportunity, MonthlySnapshot } from '../../types';
-import {
-  podsMembers,
-  regulations,
-  staticKeyResults,
-  staticKeyObjectives,
-} from '../../data/reportData';
+import { podsMembers, regulations, staticKeyObjectives, staticKeyResults } from '../../data/reportData';
+import { PDFPage, PDFSectionHeader, PDFKpi } from './pdf/PDFPrimitives';
+import { PDFDataTable, StatusPill } from './pdf/PDFDataTable';
+import { PDFBar, PDFDonut, PDFLine, PDFLegend } from './pdf/PDFCharts';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
 interface ReportPDFProps {
   reportRef: React.RefObject<HTMLDivElement | null>;
@@ -48,654 +24,282 @@ interface ReportPDFProps {
   stackColors: string[];
   winLossColors: { Win: string; Loss: string; Open: string };
   isWin: (stage?: string, status?: string) => boolean;
+  reportMetrics?: { total: number; open: number; wins: number; losses: number; winRate: number; openQty: number; wonQty: number; coverage: number; countries: number; closed: number };
+  priorityData?: Array<{ name: string; value: number }>;
+  countryData?: Array<{ name: string; value: number }>;
+  evolutionData?: any[];
+  topOpenOpportunities?: Opportunity[];
+  recentClosedOpportunities?: Opportunity[];
 }
 
-const PDFPage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="pdf-page w-[210mm] min-h-[297mm] bg-white text-[#0f172a] p-[60px] box-border relative overflow-hidden shadow-[0_30px_60px_-12px_rgba(0,0,0,0.15)] flex flex-col mb-12 print:m-0 print:shadow-none font-sans">
-    {/* Page Texture */}
-    <div className="absolute inset-0 opacity-[0.03] pointer-events-none select-none print:hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:20px_20px]" />
-    </div>
-    {children}
-  </div>
-);
+const fmt = (n: number) => Number(n || 0).toLocaleString('pt-BR');
+const short = (v: unknown, n = 34) => { const s = String(v || '-').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
 export const ReportPDF: React.FC<ReportPDFProps> = ({
-  reportRef,
-  selectedSnapshotId,
-  snapshots,
-  businessStageData,
-  ecosystemData,
-  stackedChartData,
-  allUtilities,
-  utilitiesCountData,
-  winLossChunks,
-  winLossOnlyTotal,
-  groupStatsData,
-  openChunks,
-  colors,
-  stackColors,
-  winLossColors,
-  isWin,
+  reportRef, selectedSnapshotId, snapshots, businessStageData, ecosystemData, utilitiesCountData,
+  winLossOnlyTotal, groupStatsData, openChunks, colors, winLossColors, isWin,
+  reportMetrics, priorityData = [], countryData = [], evolutionData = [], topOpenOpportunities = [], recentClosedOpportunities = [],
 }) => {
-  const selectedSnapshot = snapshots.find((s) => s.id === selectedSnapshotId);
+  const selectedSnap = snapshots.find((s) => s.id === selectedSnapshotId);
+  const dateLabel = selectedSnap ? `${String(selectedSnap.month).padStart(2, '0')}.${selectedSnap.year}` : new Date().toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }).replace('/', '.');
+  const palette = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--muted-foreground)'];
 
   return (
-    <div ref={reportRef} className="flex flex-col gap-12 origin-top transition-transform duration-200 ease-out">
-      {/* Cover Page */}
-      <PDFPage>
-            {/* Visual Cover Accent */}
-            <div className="absolute inset-0 -z-10 bg-[#0a0a0a]" />
-            <div className="absolute inset-0 -z-10 opacity-10 bg-[url('/Topology.png')] bg-cover mix-blend-overlay" />
-            <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_50%,rgba(255,106,0,0.1),transparent)]" />
-
-            <div className="flex flex-col h-full relative z-10">
-                <div className="flex justify-between items-start mb-20">
-                    <div className="flex flex-col">
-                        <span className="text-[10px] font-black uppercase tracking-[0.4em] text-white/20 mb-2">Strategic Analytics</span>
-                        <div className="w-12 h-1 bg-[var(--accent-color)] rounded-full" />
-                    </div>
-                    <div className="text-right">
-                        <span className="text-[10px] font-black uppercase tracking-[0.4em] text-white/20">Restricted Access</span>
-                    </div>
-                </div>
-
-                <div className="mt-20">
-                    <h1 className="text-[100px] font-black leading-[0.85] text-white m-0 tracking-tighter">
-                        AMI <br/>
-                        SOLUTIONS
-                    </h1>
-                    <div className="flex items-center gap-6 mt-12">
-                        <div className="h-px flex-1 bg-white/5" />
-                        <h2 className="text-sm font-black uppercase tracking-[0.4em] text-white/40 whitespace-nowrap">Executive Performance Review</h2>
-                        <div className="h-px flex-1 bg-white/5" />
-                    </div>
-                    {selectedSnapshotId !== 'live' && (
-                        <div className="inline-block text-[var(--accent-color)] font-black text-sm uppercase mt-8">
-                            Period Archive: {selectedSnapshot?.month}/{selectedSnapshot?.year}
-                        </div>
-                    )}
-                </div>
-
-                <div className="mt-auto grid grid-cols-2 gap-20">
-                    <div className="space-y-8">
-                        <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em] border-b border-white/10 pb-4">Report Structure</h3>
-                        <ul className="list-none p-0 m-0 text-[10px] font-bold uppercase text-white/40 space-y-4">
-                            {[
-                                { n: '01', t: 'PODS Members', p: '02' },
-                                { n: '02', t: 'Brazil Footprint', p: '03' },
-                                { n: '03', t: 'LATAM Expansion', p: '04' },
-                                { n: '04', t: 'Business Stages', p: '05' },
-                                { n: '05', t: 'Ecosystem Insights', p: '06' },
-                                { n: '06', t: 'Utilities Overview', p: '07' },
-                                { n: '07', t: 'Win & Loss Analysis', p: '08' },
-                                { n: '08', t: 'Strategic Pipelines', p: '15' },
-                            ].map((item) => (
-                                <li key={item.n} className="flex justify-between items-end group">
-                                    <span className="text-white tabular-nums">{item.n}.</span>
-                                    <span className="flex-1 border-b border-white/5 mx-3 mb-1" />
-                                    <span className="text-white/40 font-medium group-hover:text-white transition-colors">{item.t}</span>
-                                    <span className="ml-3 tabular-nums text-white/40">pg {item.p}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-
-                    <div className="flex flex-col justify-between items-end text-right">
-                        <div className="w-24 h-24 bg-white/5 rounded-3xl flex items-center justify-center mb-12 shadow-2xl border border-white/5">
-                            <img src="/PODSS.png" alt="Logo" className="w-16 h-16 object-contain brightness-0 invert" />
-                        </div>
-                        <div className="text-[6rem] font-black italic leading-[0.8] text-white">
-                            {String(new Date().getMonth() + 1).padStart(2, '0')}
-                            <span className="text-white/10">.</span>
-                            {new Date().getFullYear()}
-                        </div>
-                    </div>
-                </div>
-            </div>
-      </PDFPage>
-
-      {/* PODS Members */}
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Award size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">01. PODS Members</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Core Technical Leadership Team</p>
-                </div>
-            </div>
-        </div>
-        
-        <div className="grid grid-cols-2 gap-6 mb-12">
-          {podsMembers.map((m) => (
-            <div key={m.email} className="flex items-center justify-between bg-gray-50 border border-gray-100 p-6 rounded-[2rem] transition-all hover:bg-gray-100">
-              <div className="flex items-center gap-5">
-                <div className="w-12 h-12 rounded-xl bg-black text-white flex items-center justify-center font-black text-base">{m.name[0]}</div>
-                <div>
-                  <p className="font-black uppercase text-sm text-black m-0">
-                    {m.name}
-                  </p>
-                  <p className="text-[10px] font-mono text-gray-400 mt-1 m-0">
-                    {m.email}
-                  </p>
-                </div>
+    <div ref={reportRef} className="bg-transparent">
+      <PDFPage className="!p-0 overflow-hidden bg-[var(--foreground)] text-[var(--background)] border-none">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.14),transparent_42%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.08),transparent_35%)]" />
+        <div className="relative z-10 flex flex-col h-full p-[18mm]">
+          <div className="flex items-start justify-between">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--background)]/15 bg-[var(--background)]/5 px-3 py-1 text-[9px] font-semibold tracking-[0.2em] uppercase text-[var(--background)]/70">
+                <span className="size-1.5 rounded-full bg-[var(--chart-3)]" /> Live report
               </div>
-              <ShieldCheck size={20} className="text-emerald-500 opacity-40" />
+              <img src="/Logo-Hexing.png" alt="Hexing" className="h-9 w-auto brightness-0 invert opacity-90" />
             </div>
-          ))}
-        </div>
-        
-        <div className="mt-auto p-12 border border-gray-100 rounded-[3rem] bg-gray-50/50 flex flex-col items-center">
-          <span className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-300 mb-8 italic">System Topology & Architecture</span>
-          <img src="/Topology.png" alt="Topology" className="max-h-[350px] mix-blend-multiply" />
-        </div>
-      </PDFPage>
+            <div className="text-right">
+              <p className="text-[10px] font-semibold tracking-[0.22em] uppercase text-[var(--background)]/45 m-0">Period</p>
+              <p className="text-5xl font-semibold tracking-tight m-0 mt-1">{dateLabel}</p>
+            </div>
+          </div>
 
-      {/* Footprint */}
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <MapIcon size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">02. Brazil Footprint</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">National Market Coverage</p>
-                </div>
-            </div>
-        </div>
-        <div className="flex-1 flex items-center justify-center border border-gray-100 rounded-[3rem] p-12 bg-gray-50/50">
-          <img src="/Brazil Map.png" alt="Brazil Map" className="w-full h-full object-contain mix-blend-multiply" />
-        </div>
-      </PDFPage>
-
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Globe size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">03. LATAM Expansion</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">International Strategic Growth</p>
-                </div>
-            </div>
-        </div>
-        <div className="flex-1 flex items-center justify-center border border-gray-100 rounded-[3rem] p-12 bg-gray-50/50">
-          <img src="/LATAM Map.png" alt="LATAM Map" className="w-full h-full object-contain mix-blend-multiply" />
-        </div>
-      </PDFPage>
-
-      {/* Charts */}
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Target size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">04. Business Stages (Open)</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Active Pipeline Distribution</p>
-                </div>
-            </div>
-        </div>
-        <div className="flex-1 bg-gray-50/50 p-12 rounded-[3rem] border border-gray-100">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={businessStageData} layout="vertical">
-              <CartesianGrid
-                strokeDasharray="3 3"
-                horizontal={true}
-                vertical={false}
-                stroke="#eee"
-              />
-              <XAxis type="number" hide />
-              <YAxis
-                dataKey="name"
-                type="category"
-                width={150}
-                fontSize={10}
-                fontWeight={900}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#000' }}
-              />
-              <Bar
-                dataKey="value"
-                fill="#000"
-                barSize={20}
-                radius={[0, 10, 10, 0]}
-                isAnimationActive={false}
-              >
-                <LabelList dataKey="value" position="right" fontSize={10} fontWeight={900} fill="#000" offset={15} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </PDFPage>
-
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Activity size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">05. Ecosystem Insights</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Market Ecosystem Penetration</p>
-                </div>
-            </div>
-        </div>
-        <div className="grid gap-10 h-full">
-          <div className="flex-1 bg-gray-50/50 p-10 rounded-[3rem] border border-gray-100 flex flex-col">
-            <p className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400 text-center mb-10">
-              Opportunities by Ecosystem
+          <div className="mt-auto max-w-[140mm]">
+            <p className="text-[11px] font-semibold tracking-[0.28em] uppercase text-[var(--background)]/45 m-0">AMI Solutions</p>
+            <h1 className="text-[64px] leading-[0.92] font-semibold tracking-tight m-0 mt-4">Technical<br />Performance<br />Report.</h1>
+            <p className="text-[13px] leading-relaxed text-[var(--background)]/62 m-0 mt-6 max-w-[110mm]">
+              Executive view of pipeline, conversion, geographic distribution, and strategic priorities based on real opportunity data.
             </p>
-            <div className="flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                    <Pie
-                    data={ecosystemData}
-                    dataKey="value"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    isAnimationActive={false}
-                    fontSize={9}
-                    fontWeight={700}
-                    >
-                    {ecosystemData.map((_, i) => (
-                        <Cell key={i} fill={colors[i % colors.length]} strokeWidth={4} stroke="#fff" />
-                    ))}
-                    </Pie>
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '10px', fontWeight: 900, paddingTop: '20px' }} />
-                </PieChart>
-                </ResponsiveContainer>
-            </div>
           </div>
-          <div className="flex-1 bg-gray-50/50 p-10 rounded-[3rem] border border-gray-100 flex flex-col">
-            <p className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400 text-center mb-10">
-              Utilities per Ecosystem
-            </p>
-            <div className="flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stackedChartData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
-                    <XAxis dataKey="name" fontSize={9} fontWeight={900} axisLine={false} tickLine={false} />
-                    <YAxis fontSize={9} fontWeight={700} axisLine={false} tickLine={false} />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '9px', fontWeight: 900, paddingTop: '10px' }} />
-                    {allUtilities.map((util, index) => (
-                    <Bar
-                        key={util}
-                        dataKey={util}
-                        stackId="a"
-                        fill={stackColors[index % stackColors.length]}
-                        isAnimationActive={false}
-                        barSize={40}
-                    />
-                    ))}
-                </BarChart>
-                </ResponsiveContainer>
-            </div>
+
+          <div className="mt-12 grid grid-cols-4 gap-3">
+            {[
+              { label: 'Opportunities', value: fmt(reportMetrics?.total || 0) },
+              { label: 'Open pipeline', value: fmt(reportMetrics?.open || 0) },
+              { label: 'Win rate', value: `${(reportMetrics?.winRate || 0).toFixed(1)}%` },
+              { label: 'Open units', value: fmt(reportMetrics?.openQty || 0) },
+            ].map((k) => (
+              <div key={k.label} className="rounded-2xl border border-[var(--background)]/10 bg-[var(--background)]/5 p-4 backdrop-blur-sm">
+                <p className="text-[9px] font-semibold tracking-[0.16em] uppercase text-[var(--background)]/45 m-0">{k.label}</p>
+                <p className="text-2xl font-semibold tracking-tight m-0 mt-2">{k.value}</p>
+              </div>
+            ))}
           </div>
         </div>
       </PDFPage>
-
       <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Target size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">06. Utilities Overview</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Cumulative Opportunity Count</p>
-                </div>
-            </div>
+        <PDFSectionHeader index="01" title="Executive Summary" subtitle="Real-time KPIs from opportunity records" icon={BarChart3} />
+        <div className="grid grid-cols-4 gap-3 mb-6">
+          <PDFKpi label="Total opportunities" value={fmt(reportMetrics?.total || 0)} hint={`${fmt(reportMetrics?.coverage || 0)} utilities`} />
+          <PDFKpi label="Open pipeline" value={fmt(reportMetrics?.open || 0)} hint={`${fmt(reportMetrics?.openQty || 0)} units`} />
+          <PDFKpi label="Wins" value={fmt(reportMetrics?.wins || 0)} hint={`${fmt(reportMetrics?.wonQty || 0)} units won`} />
+          <PDFKpi label="Losses" value={fmt(reportMetrics?.losses || 0)} hint={`${fmt(reportMetrics?.closed || 0)} closed`} />
         </div>
-        <div className="flex-1 bg-gray-50/50 p-12 rounded-[3rem] border border-gray-100">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={utilitiesCountData} layout="vertical">
-              <CartesianGrid
-                strokeDasharray="3 3"
-                horizontal={true}
-                vertical={false}
-                stroke="#eee"
-              />
-              <XAxis type="number" hide />
-              <YAxis
-                dataKey="name"
-                type="category"
-                width={150}
-                fontSize={9}
-                fontWeight={900}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#000' }}
-              />
-              <Bar
-                dataKey="value"
-                fill="#000"
-                barSize={12}
-                radius={[0, 10, 10, 0]}
-                isAnimationActive={false}
-              >
-                <LabelList dataKey="value" position="right" fontSize={9} fontWeight={900} fill="#000" offset={10} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </PDFPage>
-
-      {/* Win Loss Tables */}
-      {winLossChunks.map((chunk, idx) => (
-        <PDFPage key={`wl-${idx}`}>
-          <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Award size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">
-                    07. Win & Loss{' '}
-                    {winLossChunks.length > 1 && idx > 0
-                        ? `(${idx + 1}/${winLossChunks.length})`
-                        : ''}
-                    </h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Closed Opportunity Analysis</p>
-                </div>
-            </div>
-          </div>
-          {chunk.isFirstPage && (
-            <div className="h-[300px] mb-12 bg-gray-50/50 rounded-[3rem] border border-gray-100 p-8">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={winLossOnlyTotal}
-                    dataKey="value"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    isAnimationActive={false}
-                    fontSize={10}
-                    fontWeight={900}
-                  >
-                    <Cell fill={winLossColors.Win} strokeWidth={4} stroke="#fff" />
-                    <Cell fill={winLossColors.Loss} strokeWidth={4} stroke="#fff" />
-                  </Pie>
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '10px', fontWeight: 900 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          {chunk.items.length > 0 && (
-            <div className="border border-gray-100 rounded-[2.5rem] overflow-hidden bg-white shadow-sm">
-              <table className="w-full border-collapse text-[10px] table-fixed text-[#0f172a]">
-                <thead>
-                  <tr className="bg-black text-white">
-                    <th className="p-4 text-left uppercase font-black tracking-widest w-[15%] border-r border-white/10">Utility</th>
-                    <th className="p-4 text-left uppercase font-black tracking-widest w-[35%] border-r border-white/10">Description</th>
-                    <th className="p-4 text-left uppercase font-black tracking-widest w-[15%] border-r border-white/10">Stage</th>
-                    <th className="p-4 text-left uppercase font-black tracking-widest w-[35%]">Reason</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chunk.items.map((opp: any, i: number) => (
-                    <tr key={i} className={i % 2 === 1 ? 'bg-gray-50' : ''}>
-                      <td className="p-4 border-b border-gray-100 align-top break-words font-black">{opp.utility}</td>
-                      <td className="p-4 border-b border-gray-100 align-top break-words font-medium">{opp.description}</td>
-                      <td
-                        className="p-4 border-b border-gray-100 align-top break-words font-black"
-                        style={{
-                          color: isWin(opp.businessStages, opp.status)
-                            ? winLossColors.Win
-                            : winLossColors.Loss,
-                        }}
-                      >
-                        {opp.businessStages}
-                      </td>
-                      <td className="p-4 border-b border-gray-100 align-top break-words italic text-gray-400 font-medium">
-                        {opp.reasonWinLoss || '-'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </PDFPage>
-      ))}
-
-      {/* Group Overviews */}
-      {groupStatsData.map((g, idx) =>
-        g.chunks.map((chunk: any, cIdx: number) => (
-          <PDFPage key={`${g.name}-${cIdx}`}>
-            <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-                <div className="flex items-center gap-6">
-                    <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                        <Activity size={28} />
-                    </div>
-                    <div>
-                        <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">
-                            {idx + 8}. {g.name} Overview{' '}
-                            {g.chunks.length > 1 ? `(${cIdx + 1}/${g.chunks.length})` : ''}
-                        </h2>
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Cluster Specific Metrics</p>
-                    </div>
-                </div>
-            </div>
-            {chunk.isFirstPage && (
-              <div className="h-[250px] mb-12 bg-gray-50/50 rounded-[3rem] border border-gray-100 p-8">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={g.winLoss.filter((item: any) => item.name !== 'Open')}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
-                    <XAxis dataKey="name" fontSize={10} fontWeight={900} axisLine={false} tickLine={false} />
-                    <YAxis fontSize={10} fontWeight={700} axisLine={false} tickLine={false} />
-                    <Bar dataKey="value" radius={[10, 10, 0, 0]} isAnimationActive={false} barSize={60}>
-                      <Cell fill={winLossColors.Win} />
-                      <Cell fill={winLossColors.Loss} />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-            {chunk.items.length > 0 && (
-              <div className="border border-gray-100 rounded-[2.5rem] overflow-hidden bg-white shadow-sm">
-                <table className="w-full border-collapse text-[10px] table-fixed text-[#0f172a]">
-                  <thead>
-                    <tr className="bg-black text-white">
-                      <th className="p-4 text-left uppercase font-black tracking-widest w-[20%] border-r border-white/10">Utility</th>
-                      <th className="p-4 text-left uppercase font-black tracking-widest w-[40%] border-r border-white/10">Description</th>
-                      <th className="p-4 text-left uppercase font-black tracking-widest w-[20%] border-r border-white/10">Result</th>
-                      <th className="p-4 text-right uppercase font-black tracking-widest w-[20%]">Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {chunk.items.map((opp: any, i: number) => (
-                      <tr key={i} className={i % 2 === 1 ? 'bg-gray-50' : ''}>
-                        <td className="p-4 border-b border-gray-100 align-top break-words font-black">{opp.utility}</td>
-                        <td className="p-4 border-b border-gray-100 align-top break-words font-medium">{opp.description}</td>
-                        <td
-                          className="p-4 border-b border-gray-100 align-top break-words font-black"
-                          style={{
-                            color: isWin(opp.businessStages, opp.status)
-                              ? winLossColors.Win
-                              : winLossColors.Loss,
-                          }}
-                        >
-                          {opp.businessStages}
-                        </td>
-                        <td className="p-4 border-b border-gray-100 align-top break-words text-right italic text-gray-400 font-medium">
-                          {opp.reasonWinLoss || '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </PDFPage>
-        ))
-      )}
-
-      {/* Active Pipeline */}
-      {openChunks.map((chunk, idx) => (
-        <PDFPage key={`open-${idx}`}>
-          <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Activity size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">
-                    11. Active Pipeline{' '}
-                    {openChunks.length > 1 ? `(${idx + 1}/${openChunks.length})` : ''}
-                    </h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Real-time Opportunity Tracking</p>
-                </div>
-            </div>
-          </div>
-          {chunk.items.length > 0 && (
-            <div className="border border-gray-100 rounded-[2.5rem] overflow-hidden bg-white shadow-sm">
-              <table className="w-full border-collapse text-[7px] table-fixed text-[#0f172a]">
-                <thead>
-                  <tr className="bg-black text-white">
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[15%]">Utility</th>
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[20%]">Description</th>
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[8%]">Group</th>
-                    <th className="p-2 text-center uppercase font-black border-r border-white/10 w-[6%]">Start</th>
-                    <th className="p-2 text-center uppercase font-black border-r border-white/10 w-[6%] text-emerald-400">End</th>
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[10%]">Country</th>
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[8%]">Eco</th>
-                    <th className="p-2 text-left uppercase font-black border-r border-white/10 w-[12%]">Stage</th>
-                    <th className="p-2 text-center uppercase font-black border-r border-white/10 w-[5%]">Qty</th>
-                    <th className="p-2 text-left uppercase font-black w-[10%]">Obs</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chunk.items.map((opp: any, i: number) => (
-                    <tr key={i} className={i % 2 === 1 ? 'bg-gray-50' : ''}>
-                      <td className="p-2 border-b border-gray-100 align-top break-words font-black">{opp.utility}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words font-medium">{opp.description}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words text-gray-400">
-                        {String(opp.technicalSalesGroup || '').replace('Group', '').trim()}
-                      </td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words text-center">{opp.yearStart}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words text-center font-black text-black">
-                        {opp.yearEnd}
-                      </td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words">{opp.country}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words">{opp.ecosystem}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words font-black uppercase text-[var(--accent-color)]">{opp.businessStages}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words text-center font-bold">{opp.quantity}</td>
-                      <td className="p-2 border-b border-gray-100 align-top break-words italic text-gray-400 font-medium leading-tight">{opp.observation}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </PDFPage>
-      ))}
-
-      {/* Regulations */}
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Newspaper size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">12. Key Regulations</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Legal & Compliance Roadmap</p>
-                </div>
-            </div>
-        </div>
-        <div className="grid grid-cols-2 gap-8">
-          {regulations.map((r) => (
-            <div key={r.id} className="bg-gray-50/50 border border-gray-100 rounded-[2.5rem] p-10 h-[320px] flex flex-col justify-between hover:bg-gray-50 transition-colors">
+        <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <div className="flex items-center justify-between mb-4">
               <div>
-                <div className="flex justify-between items-center mb-6">
-                  <span className="bg-black text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest">{r.tag}</span>
-                  <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest">{r.date}</span>
-                </div>
-                <h4 className="text-xl font-black text-black mb-4 uppercase italic tracking-tight">{r.title}</h4>
-                <p className="text-xs text-gray-500 leading-relaxed font-medium">{r.description}</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">Pipeline trend</p>
+                <p className="text-sm font-semibold text-[var(--foreground)] m-0 mt-1">Evolution by snapshot</p>
               </div>
+              <PDFLegend items={[{ label: 'Open', color: winLossColors.Open }, { label: 'Win', color: winLossColors.Win }, { label: 'Loss', color: winLossColors.Loss }]} />
             </div>
-          ))}
-        </div>
-      </PDFPage>
-
-      {/* OKR Result 2025 */}
-      <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <ScrollText size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">13. OKR Result 2025</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Fiscal Year Delivery Summary</p>
-                </div>
+            {evolutionData.length ? <PDFLine data={evolutionData} lines={[{ key: 'Open', color: winLossColors.Open }, { key: 'Win', color: winLossColors.Win }, { key: 'Loss', color: winLossColors.Loss }]} height={250} /> : <div className="h-[250px] flex items-center justify-center text-[11px] text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">No snapshots available yet.</div>}
+          </div>
+          <div className="col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5 flex flex-col">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">Win / Loss split</p>
+            <p className="text-sm font-semibold text-[var(--foreground)] m-0 mt-1 mb-2">Closed opportunities</p>
+            <div className="flex-1 flex items-center justify-center"><PDFDonut data={winLossOnlyTotal} colors={[winLossColors.Win, winLossColors.Loss]} height={190} inner={58} outer={78} /></div>
+            <div className="space-y-2 mt-2">
+              {winLossOnlyTotal.map((i: any) => {
+                const total = (winLossOnlyTotal[0]?.value || 0) + (winLossOnlyTotal[1]?.value || 0) || 1;
+                const pct = Math.round((i.value / total) * 100);
+                const c = i.name === 'Win' ? winLossColors.Win : winLossColors.Loss;
+                return <div key={i.name} className="flex items-center justify-between text-[11px]"><div className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ backgroundColor: c }} /><span className="text-[var(--muted-foreground)]">{i.name}</span></div><span className="font-semibold tabular-nums">{i.value} <span className="text-[var(--muted-foreground)] font-medium">{pct}%</span></span></div>;
+              })}
             </div>
-        </div>
-        <div className="flex-1">
-          <div className="grid grid-cols-1 gap-6">
-            {staticKeyResults.map((r) => (
-              <div key={r.id} className="bg-gray-50/50 border border-gray-100 p-8 rounded-[2rem] hover:bg-gray-50 transition-colors">
-                <div className="flex gap-6 items-center">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-500 shrink-0">
-                    <CheckCircle2 size={24} />
-                  </div>
-                  <div>
-                    <p className="text-lg font-black text-black m-0 uppercase italic tracking-tight">{r.goal}</p>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mt-2 m-0">{r.delivery}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </PDFPage>
-
-      {/* OKR Objective 2026 */}
       <PDFPage>
-        <div className="flex items-center justify-between border-b border-black pb-8 mb-12">
-            <div className="flex items-center gap-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg">
-                    <Target size={28} />
-                </div>
-                <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tighter text-black m-0">14. OKR Objective 2026</h2>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mt-2">Next Fiscal Year Strategic Pillars</p>
-                </div>
-            </div>
+        <PDFSectionHeader index="02" title="Pipeline Distribution" subtitle="Where active opportunities are concentrated" icon={Target} />
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Business stages</p>
+            <PDFBar data={businessStageData.slice(0, 6)} layout="vertical" color="var(--chart-1)" height={230} />
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Top utilities</p>
+            <PDFBar data={utilitiesCountData.slice(0, 6)} color="var(--chart-4)" height={230} />
+          </div>
         </div>
-        <div className="flex-1">
-          <div className="grid grid-cols-1 gap-6">
-            {staticKeyObjectives.map((o) => (
-              <div key={o.id} className="bg-gray-50/50 border border-gray-100 p-8 rounded-[2rem] hover:bg-gray-50 transition-colors">
-                <div className="flex gap-6 items-center">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 shrink-0">
-                    <Activity size={24} />
+        <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Priority mix</p>
+            <div className="space-y-3">
+              {priorityData.map((p, i) => { const total = priorityData.reduce((s, x) => s + x.value, 0) || 1; const pct = Math.round((p.value / total) * 100); return (
+                <div key={p.name}><div className="flex justify-between text-[10px] mb-1"><span className="text-[var(--muted-foreground)]">{p.name}</span><span className="font-semibold tabular-nums">{p.value} <span className="text-[var(--muted-foreground)] font-normal">{pct}%</span></span></div><div className="h-1.5 rounded-full bg-[var(--muted)]"><div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: palette[i % palette.length] }} /></div></div>
+              ); })}
+              {!priorityData.length && <p className="text-[11px] text-[var(--muted-foreground)]">No priority data.</p>}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-1">Ecosystem</p>
+            <div className="flex items-center justify-center"><PDFDonut data={ecosystemData.slice(0, 6)} colors={palette} height={180} inner={48} outer={68} /></div>
+            <div className="space-y-1.5">{ecosystemData.slice(0, 4).map((e: any, i: number) => <div key={e.name} className="flex items-center gap-2 text-[10px]"><span className="size-2 rounded-full" style={{ backgroundColor: palette[i % palette.length] }} /><span className="flex-1 truncate text-[var(--muted-foreground)]">{e.name}</span><span className="font-semibold tabular-nums">{e.value}</span></div>)}</div>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Top countries</p>
+            <PDFBar data={countryData.slice(0, 6)} layout="vertical" color="var(--chart-2)" height={230} />
+          </div>
+        </div>
+      </PDFPage>
+      <PDFPage>
+        <PDFSectionHeader index="03" title="Active Pipeline" subtitle="Highest-impact open opportunities for executive follow-up" icon={Briefcase} />
+        <PDFDataTable
+          compact
+          rows={topOpenOpportunities.length ? topOpenOpportunities : openChunks.flatMap((c: any) => c.items).slice(0, 12)}
+          rowKey={(r: any, i: number) => r.id || String(i)}
+          empty="No open opportunities."
+          columns={[
+            { key: 'utility', header: 'Utility', className: 'font-medium w-[18%]', cell: (r: any) => short(r.utility, 22) },
+            { key: 'desc', header: 'Opportunity', className: 'w-[30%]', cell: (r: any) => <div><div className="font-medium text-[var(--foreground)]">{short(r.description, 42)}</div><div className="text-[9px] text-[var(--muted-foreground)] mt-0.5">{short(r.technicalSalesGroup || r.ecosystem, 28)}</div></div> },
+            { key: 'stage', header: 'Stage', className: 'w-[18%]', cell: (r: any) => <span className="text-[10px] text-[var(--muted-foreground)]">{short(r.businessStages, 24)}</span> },
+            { key: 'prio', header: 'Priority', className: 'w-[12%]', cell: (r: any) => <span className="text-[10px] font-medium">{r.priority || '-'}</span> },
+            { key: 'qty', header: 'Qty', className: 'text-right w-[10%]', cell: (r: any) => <span className="tabular-nums font-semibold">{fmt(Number(r.quantity || 0))}</span> },
+            { key: 'country', header: 'Country', className: 'text-right w-[12%]', cell: (r: any) => <span className="text-[10px] text-[var(--muted-foreground)]">{short(r.country, 12)}</span> },
+          ]}
+        />
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          <PDFKpi label="Open opportunities" value={fmt(reportMetrics?.open || 0)} />
+          <PDFKpi label="Open units" value={fmt(reportMetrics?.openQty || 0)} />
+          <PDFKpi label="Countries" value={fmt(reportMetrics?.countries || 0)} />
+        </div>
+      </PDFPage>
+      <PDFPage>
+        <PDFSectionHeader index="04" title="Closed Deals & Group Performance" subtitle="Recent outcomes and cluster-level conversion" icon={Trophy} />
+        <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="col-span-7 flex flex-col min-h-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Recent closed opportunities</p>
+            <PDFDataTable
+              compact
+              rows={recentClosedOpportunities.slice(0, 9)}
+              rowKey={(r: any, i: number) => r.id || String(i)}
+              empty="No closed opportunities."
+              columns={[
+                { key: 'utility', header: 'Utility', className: 'font-medium w-[24%]', cell: (r: any) => short(r.utility, 20) },
+                { key: 'desc', header: 'Opportunity', className: 'w-[38%]', cell: (r: any) => short(r.description, 38) },
+                { key: 'result', header: 'Result', className: 'w-[14%]', cell: (r: any) => <StatusPill win={isWin(r.businessStages, r.status)} label={isWin(r.businessStages, r.status) ? 'Win' : 'Loss'} /> },
+                { key: 'qty', header: 'Qty', className: 'text-right w-[12%]', cell: (r: any) => <span className="tabular-nums">{fmt(Number(r.quantity || 0))}</span> },
+                { key: 'year', header: 'Year', className: 'text-right w-[12%]', cell: (r: any) => <span className="text-[var(--muted-foreground)]">{r.yearEnd || '-'}</span> },
+              ]}
+            />
+          </div>
+          <div className="col-span-5 flex flex-col gap-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">Performance by group</p>
+            {groupStatsData.map((g: any) => {
+              const total = g.winLoss.reduce((s: number, i: any) => s + i.value, 0) || 1;
+              return (
+                <div key={g.name} className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-4">
+                  <div className="flex items-center justify-between mb-2"><span className="text-[12px] font-semibold">{g.name}</span><span className="text-[10px] text-[var(--muted-foreground)]">{total} ops</span></div>
+                  <div className="flex h-2 overflow-hidden rounded-full bg-[var(--muted)] mb-2">
+                    {g.winLoss.map((item: any) => { const c = item.name === 'Win' ? winLossColors.Win : item.name === 'Loss' ? winLossColors.Loss : winLossColors.Open; return <div key={item.name} style={{ width: `${(item.value / total) * 100}%`, backgroundColor: c }} />; })}
                   </div>
-                  <div>
-                    <p className="text-lg font-black text-black m-0 uppercase italic tracking-tight">{o.goal}</p>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mt-2 m-0">Target Target: {o.delivery}</p>
+                  <div className="flex gap-3 text-[10px] text-[var(--muted-foreground)]">
+                    {g.winLoss.map((item: any) => { const c = item.name === 'Win' ? winLossColors.Win : item.name === 'Loss' ? winLossColors.Loss : winLossColors.Open; return <span key={item.name} className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full" style={{ backgroundColor: c }} />{item.name} <span className="font-semibold text-[var(--foreground)]">{item.value}</span></span>; })}
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      </PDFPage>
+      <PDFPage>
+        <PDFSectionHeader index="05" title="PODS Team & Coverage" subtitle="People behind execution and market footprint" icon={Award} />
+        <div className="grid grid-cols-12 gap-4 mb-4">
+          <div className="col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-4">Core team</p>
+            <div className="grid grid-cols-2 gap-3">
+              {podsMembers.map((m) => (
+                <div key={m.email} className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3">
+                  <div className="size-9 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center text-[11px] font-semibold ring-1 ring-[var(--primary)]/15">
+                    {m.name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold text-[var(--foreground)] m-0 truncate">{m.name}</p>
+                    <p className="text-[9px] text-[var(--muted-foreground)] m-0 truncate">{m.email}</p>
+                  </div>
+                  <ShieldCheck size={14} className="text-[var(--chart-3)] shrink-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-5 flex flex-col">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">System topology</p>
+            <div className="flex-1 flex items-center justify-center rounded-xl bg-[var(--card)] border border-[var(--border)] p-3">
+              <img src="/Topology.png" alt="Topology" className="max-h-[210px] w-full object-contain mix-blend-multiply" />
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-4 flex flex-col">
+            <div className="flex items-center gap-2 mb-3"><MapIcon size={14} className="text-[var(--muted-foreground)]" /><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">Brazil footprint</p></div>
+            <div className="flex-1 flex items-center justify-center bg-[var(--card)] border border-[var(--border)] rounded-xl p-2"><img src="/Brazil Map.png" alt="Brazil Map" className="max-h-[220px] w-full object-contain mix-blend-multiply" /></div>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-4 flex flex-col">
+            <div className="flex items-center gap-2 mb-3"><Globe2 size={14} className="text-[var(--muted-foreground)]" /><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">LATAM expansion</p></div>
+            <div className="flex-1 flex items-center justify-center bg-[var(--card)] border border-[var(--border)] rounded-xl p-2"><img src="/Latam Map.png" alt="LATAM Map" className="max-h-[220px] w-full object-contain mix-blend-multiply" /></div>
+          </div>
+        </div>
+      </PDFPage>
+      <PDFPage>
+        <PDFSectionHeader index="06" title="Strategy & Regulatory Context" subtitle="Key regulations and OKRs guiding execution" icon={Target} />
+        <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
+          <div className="col-span-5 flex flex-col gap-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0">Key regulations</p>
+            {regulations.map((r) => (
+              <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/20 p-4">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-[9px] font-semibold tracking-[0.12em] uppercase text-[var(--primary)]">{r.tag}</span>
+                  <span className="text-[9px] text-[var(--muted-foreground)]">{r.date}</span>
+                </div>
+                <p className="text-[12px] font-semibold text-[var(--foreground)] m-0">{r.title}</p>
+                <p className="text-[10px] leading-relaxed text-[var(--muted-foreground)] m-0 mt-1.5">{r.description}</p>
               </div>
             ))}
+          </div>
+          <div className="col-span-7 flex flex-col min-h-0 gap-4">
+            <div className="flex-1 min-h-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">OKR results 2025</p>
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <Table>
+                  <TableHeader><TableRow className="bg-[var(--muted)]/40 hover:bg-[var(--muted)]/40"><TableHead className="h-9 px-3 text-[9px] uppercase tracking-[0.14em]">Objective</TableHead><TableHead className="h-9 px-3 text-[9px] uppercase tracking-[0.14em] w-[38%]">Delivery</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {staticKeyResults.slice(0, 6).map((r) => (
+                      <TableRow key={r.id} className="border-[var(--border)]"><TableCell className="px-3 py-2 text-[10px] text-[var(--foreground)]">{short(r.goal, 78)}</TableCell><TableCell className="px-3 py-2 text-[10px] text-[var(--muted-foreground)]">{short(r.delivery, 52)}</TableCell></TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] m-0 mb-3">Objectives 2026</p>
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <Table>
+                  <TableHeader><TableRow className="bg-[var(--muted)]/40 hover:bg-[var(--muted)]/40"><TableHead className="h-9 px-3 text-[9px] uppercase tracking-[0.14em]">Objective</TableHead><TableHead className="h-9 px-3 text-[9px] uppercase tracking-[0.14em] w-[28%] text-right">Target</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {staticKeyObjectives.slice(0, 6).map((r) => (
+                      <TableRow key={r.id} className="border-[var(--border)]"><TableCell className="px-3 py-2 text-[10px] text-[var(--foreground)]">{short(r.goal, 78)}</TableCell><TableCell className="px-3 py-2 text-[10px] font-semibold text-[var(--foreground)] text-right">{short(r.delivery, 24)}</TableCell></TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
           </div>
         </div>
       </PDFPage>
     </div>
   );
 };
+
+
+
+

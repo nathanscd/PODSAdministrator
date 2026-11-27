@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, CheckCircle2, Circle, AlignLeft, Clock, Trash2 } from 'lucide-react';
 import { Column } from '../../types';
+import { getTaskAssignees, type TaskAssignee } from '../../hooks/useTodo';
 
 interface TodoListProps {
   boardData: {
@@ -13,6 +14,7 @@ interface TodoListProps {
   toggleTaskCompletion: (e: React.MouseEvent, taskId: string, currentColId: string) => void;
   onTaskClick: (taskId: string) => void;
   deleteTask: (id: string) => void;
+  usersList: TaskAssignee[];
   t: any;
 }
 
@@ -23,6 +25,7 @@ export const TodoList: React.FC<TodoListProps> = ({
   toggleTaskCompletion,
   onTaskClick,
   deleteTask,
+  usersList,
   t,
 }) => {
   return (
@@ -67,7 +70,10 @@ export const TodoList: React.FC<TodoListProps> = ({
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {tasks.map((task) => (
+                {tasks.map((task) => {
+                  const assignees = getTaskAssignees(task, usersList);
+
+                  return (
                   <div
                     key={task.id}
                     onClick={() => onTaskClick(task.id)}
@@ -110,14 +116,35 @@ export const TodoList: React.FC<TodoListProps> = ({
                       </div>
 
                       <div className="flex items-center gap-6 shrink-0">
-                        {task.assignedName && (
-                          <div className="hidden sm:flex items-center gap-2 bg-[var(--bg-app)] px-3 py-1.5 rounded-lg border border-[var(--border-color)]">
-                            <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-[8px] text-white font-black">
-                              {task.assignedName.charAt(0)}
-                            </div>
-                            <span className="text-[10px] font-black uppercase text-[var(--text-secondary)] max-w-[100px] truncate">
-                              {task.assignedName}
-                            </span>
+                        {assignees.length > 0 && (
+                          <div className="hidden sm:flex items-center -space-x-1.5">
+                            {assignees.slice(0, 3).map((person) => (
+                              person.photoURL ? (
+                                <img
+                                  key={person.id}
+                                  src={person.photoURL}
+                                  alt={person.name}
+                                  title={person.name}
+                                  className="w-6 h-6 rounded-full border-2 border-[var(--card-bg)] object-cover"
+                                />
+                              ) : (
+                                <div
+                                  key={person.id}
+                                  title={person.name}
+                                  className="w-6 h-6 rounded-full border-2 border-[var(--card-bg)] bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-[8px] text-white font-black"
+                                >
+                                  {(person.name || '?').charAt(0).toUpperCase()}
+                                </div>
+                              )
+                            ))}
+                            {assignees.length > 3 && (
+                              <div
+                                title={assignees.slice(3).map((person) => person.name).join(', ')}
+                                className="w-6 h-6 rounded-full border-2 border-[var(--card-bg)] bg-[var(--bg-app)] flex items-center justify-center text-[8px] font-black text-[var(--text-secondary)]"
+                              >
+                                +{assignees.length - 3}
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -140,7 +167,8 @@ export const TodoList: React.FC<TodoListProps> = ({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

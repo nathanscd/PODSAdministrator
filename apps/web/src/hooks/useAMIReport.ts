@@ -27,36 +27,30 @@ export const useAMIReport = () => {
   const { addToast } = useToast();
 
   const COLORS = [
-    '#10b981',
-    '#3b82f6',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#06b6d4',
-    '#ec4899',
-    '#f97316',
+    'var(--chart-1)',
+    'var(--chart-2)',
+    'var(--chart-3)',
+    'var(--chart-4)',
+    'var(--chart-5)',
+    'var(--primary)',
+    'var(--muted-foreground)',
+    'var(--ring)',
   ];
   const STACK_COLORS = [
-    '#d97706',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#eab308',
-    '#3b82f6',
-    '#8b5cf6',
-    '#ec4899',
-    '#fcd34d',
-    '#14b8a6',
-    '#64748b',
-    '#a8a29e',
-    '#78350f',
-    '#c084fc',
-    '#fb923c',
-    '#22c55e',
-    '#f87171',
-    '#06b6d4',
+    'var(--chart-1)',
+    'var(--chart-2)',
+    'var(--chart-3)',
+    'var(--chart-4)',
+    'var(--chart-5)',
+    'var(--primary)',
+    'var(--muted-foreground)',
+    'var(--ring)',
   ];
-  const WIN_LOSS_COLORS = { Win: '#10b981', Loss: '#ef4444', Open: '#3b82f6' };
+  const WIN_LOSS_COLORS = {
+    Win: 'var(--chart-3)',
+    Loss: 'var(--destructive)',
+    Open: 'var(--chart-2)',
+  };
 
   useEffect(() => {
     const q = query(collection(db, 'opportunities'));
@@ -120,10 +114,14 @@ export const useAMIReport = () => {
   const isOpen = (stage?: string, status?: string) => !isWin(stage, status) && !isLoss(stage, status);
 
   const isActiveTime = (o: Opportunity) => {
-    // Show all data in reports unless explicitly excluded by a very old year
     if (!o.yearEnd) return true;
     const year = parseInt(String(o.yearEnd), 10);
-    return isNaN(year) || year >= 2024; // broadened filter
+    return Number.isNaN(year) || year >= 2024;
+  };
+
+  const parseQty = (value: unknown) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
   };
 
   const getAggregatedData = (data: Opportunity[], key: keyof Opportunity) => {
@@ -314,13 +312,56 @@ export const useAMIReport = () => {
 
   const evolutionData = useMemo(() => {
     return [...snapshots].reverse().map((s) => ({
-      name: `${s.month}/${s.year}`,
+      name: `${String(s.month).padStart(2, '0')}/${s.year}`,
       Win: s.stats.winCount,
       Loss: s.stats.lossCount,
       Open: s.stats.openCount,
       Total: s.stats.totalOpportunities,
     }));
   }, [snapshots]);
+
+  const reportMetrics = useMemo(() => {
+    const total = currentData.length;
+    const open = activeData.length;
+    const closed = winLossData.length;
+    const wins = winLossData.filter((o) => isWin(o.businessStages, o.status)).length;
+    const losses = winLossData.filter((o) => isLoss(o.businessStages, o.status)).length;
+    const winRate = closed ? (wins / closed) * 100 : 0;
+    const openQty = activeData.reduce((sum, o) => sum + parseQty(o.quantity), 0);
+    const wonQty = winLossData
+      .filter((o) => isWin(o.businessStages, o.status))
+      .reduce((sum, o) => sum + parseQty(o.quantity), 0);
+    const coverage = new Set(currentData.map((o) => String(o.utility || 'Unknown').trim())).size;
+    const countries = new Set(currentData.map((o) => String(o.country || 'Unknown').trim()).filter(Boolean)).size;
+    return { total, open, closed, wins, losses, winRate, openQty, wonQty, coverage, countries };
+  }, [currentData, activeData, winLossData]);
+
+  const priorityData = useMemo(() => {
+    const order = ['Crítica', 'Alta', 'Média', 'Baixa'];
+    const counts: Record<string, number> = {};
+    activeData.forEach((o) => {
+      const p = String(o.priority || 'Não definida').trim() || 'Não definida';
+      counts[p] = (counts[p] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => (order.indexOf(a.name) === -1 ? 99 : order.indexOf(a.name)) - (order.indexOf(b.name) === -1 ? 99 : order.indexOf(b.name)));
+  }, [activeData]);
+
+  const countryData = useMemo(() => getAggregatedData(activeData, 'country').slice(0, 8), [activeData]);
+
+  const topOpenOpportunities = useMemo(() => {
+    const weight = (p?: string) => ({ 'Crítica': 4, 'Alta': 3, 'Média': 2, 'Baixa': 1 } as Record<string, number>)[String(p || '')] || 0;
+    return [...activeData]
+      .sort((a, b) => weight(b.priority) - weight(a.priority) || parseQty(b.quantity) - parseQty(a.quantity))
+      .slice(0, 10);
+  }, [activeData]);
+
+  const recentClosedOpportunities = useMemo(() => {
+    return [...winLossData]
+      .sort((a, b) => parseQty(b.yearEnd) - parseQty(a.yearEnd) || String(a.utility || '').localeCompare(String(b.utility || '')))
+      .slice(0, 8);
+  }, [winLossData]);
 
   const handleCreateSnapshot = async () => {
     if (selectedSnapshotId !== 'live') return;
@@ -376,10 +417,27 @@ export const useAMIReport = () => {
               backgroundColor: '#ffffff',
               windowWidth: 1200,
               onclone: (doc) => {
-                doc.querySelectorAll('*').forEach((el: any) => {
-                  if (el.style.color?.includes('oklch')) el.style.color = '#000000';
-                  if (el.style.backgroundColor?.includes('oklch'))
-                    el.style.backgroundColor = '#ffffff';
+                const root = doc.documentElement;
+                root.style.setProperty('--background', '#ffffff');
+                root.style.setProperty('--foreground', '#09090b');
+                root.style.setProperty('--card', '#ffffff');
+                root.style.setProperty('--card-foreground', '#09090b');
+                root.style.setProperty('--muted', '#f4f4f5');
+                root.style.setProperty('--muted-foreground', '#71717a');
+                root.style.setProperty('--border', '#e4e4e7');
+                root.style.setProperty('--primary', '#ff6a00');
+                root.style.setProperty('--chart-1', '#ff6a00');
+                root.style.setProperty('--chart-2', '#2563eb');
+                root.style.setProperty('--chart-3', '#10b981');
+                root.style.setProperty('--chart-4', '#f59e0b');
+                root.style.setProperty('--chart-5', '#8b5cf6');
+                root.style.setProperty('--destructive', '#ef4444');
+                doc.querySelectorAll('*').forEach((el: Element) => {
+                  const htmlEl = el as HTMLElement;
+                  const style = htmlEl.style;
+                  if (style.color?.includes('oklch')) style.color = 'rgb(9, 9, 11)';
+                  if (style.backgroundColor?.includes('oklch')) style.backgroundColor = 'rgb(255, 255, 255)';
+                  if (style.borderColor?.includes('oklch')) style.borderColor = 'rgb(228, 228, 231)';
                 });
               },
             });
@@ -388,11 +446,11 @@ export const useAMIReport = () => {
             if (i > 0) pdf.addPage();
             pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
           }
-          pdf.save(`AMI Solutions Technical Pre-Sales and Post-Sales Report.pdf`);
-          addToast('Sucesso!', 'success');
+          pdf.save('AMI-Solutions-Technical-Report.pdf');
+          addToast('PDF exportado com sucesso.', 'success');
         }
-      } catch (e) {
-        addToast('Erro ao exportar.', 'error');
+      } catch {
+        addToast('Erro ao exportar PDF.', 'error');
       } finally {
         setIsExporting(false);
       }
@@ -432,6 +490,11 @@ export const useAMIReport = () => {
     winLossOnlyTotal,
     groupStatsData,
     evolutionData,
+    reportMetrics,
+    priorityData,
+    countryData,
+    topOpenOpportunities,
+    recentClosedOpportunities,
     handleCreateSnapshot,
     handleExportPDF,
     isWin,
