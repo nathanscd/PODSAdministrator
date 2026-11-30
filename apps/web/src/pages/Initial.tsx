@@ -101,6 +101,7 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
+import PodsCard from "@/components/PODSCard";
 
 type TeamUser = {
   id: string;
@@ -343,7 +344,7 @@ export default function Initial() {
           })}
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-3">
+        <div className="grid gap-4 xl:grid-cols-5">
           <Card className="xl:col-span-2">
             <CardHeader>
               <CardTitle>Status das oportunidades</CardTitle>
@@ -371,7 +372,6 @@ export default function Initial() {
               )}
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader>
               <CardTitle>Metas diárias</CardTitle>
@@ -397,6 +397,21 @@ export default function Initial() {
               </div>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Integrações</CardTitle>
+              <CardDescription>Integrações com APIs</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-muted p-2 rounded-md font-semibold flex justify-between items-center px-3"><h1>DATATEM API</h1> <div className="bg-green-900 animate-pulse-subtle h-2 w-2 rounded-2xl"></div></div>
+            </CardContent>
+          </Card>
+
+          <Card className="px-5">
+            <PodsCard teamUsers={teamUsers} />
+          </Card>
+
         </div>
 
         <div className="grid gap-4 xl:grid-cols-3">
