@@ -20,7 +20,8 @@
     "api:reporting:install": "npm --prefix apis/reporting-functions install",
     "api:reporting:serve": "firebase emulators:start --only functions",
     "api:reporting:deploy": "firebase deploy --only functions",
-    "firebase:emulators": "firebase emulators:start"
+    "firebase:emulators": "firebase emulators:start",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-podsadministrator"
   },
   "devDependencies": {
     "vite-tsconfig-paths": "^6.1.1"
