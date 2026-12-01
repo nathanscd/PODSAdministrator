@@ -215,3 +215,23 @@ Mapeamento de todos os **55 requisitos v1** — cada um em exatamente uma fase:
 | 16. Staging R2 e Fila Durável de Sincronização | 0/TBD | Not started | - |
 | 17. Status Honesto, Conflitos e Auditoria | 0/TBD | Not started | - |
 | 18. Testes, Mocks, Documentação e Deploy | 0/TBD | Not started | - |
+
+---
+
+## Próxima iniciativa: Native Offline (Fase 0–8)
+
+Registro de alto nível fornecido pelo usuário em 2026-12-01; ainda não convertido em fases/planos GSD formais (depende da revisão da Fase 0).
+
+| Etapa | Escopo | Status |
+|-------|--------|--------|
+| 0 | Auditoria, baseline, matriz offline, emuladores | Concluída em `feat/native-offline`; aguardando revisão |
+| 1 | Fundação offline-first no web (init único, Auth cache-first, SyncProvider, classe A, classe C) | Não iniciada |
+| 2 | Runtime adapter e abstrações nativas; exportações via `runtime.saveFile()` | Não iniciada |
+| 3 | UI adaptativa desktop/mobile | Não iniciada |
+| 4 | Shell Windows (Tauri 2), config congelada, updater | Não iniciada |
+| 5 | Shell Android (Capacitor), config congelada, permissões/assinatura | Não iniciada |
+| 6 | Endurecimento offline (outbox, conflitos em documentos ricos, migrações de cache) | Não iniciada |
+| 7 | Testes, CI e releases | Não iniciada |
+| 8 | Documentação e handoff | Não iniciada |
+
+Branch de trabalho: `feat/native-offline`. Estado detalhado e decisões pendentes: `.planning/STATE.md` → "Native Offline Initiative (Fase 0 — auditoria)".

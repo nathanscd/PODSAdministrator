@@ -99,6 +99,17 @@ None yet.
 - [v2.0] Working tree sujo com mudanças prévias ao milestone — não tocar em source; orquestrador commita apenas os 3 arquivos de planejamento.
 - [v2.0] Duas fontes de identidade no frontend (`AuthProvider` legado + `AtlasAuthProvider`) — consolidar num `TenantUser` tipado antes da UI de documentos (Phase 15).
 - Phase 13 UAT humano adiado por decisão do usuário; verificação human_needed com 5 itens em 13-UAT.md
+- [Native Offline / Fase 0] RESOLVIDO: `npm ci` falhou 2x com `EPERM (unlink)` em `node_modules/lightningcss-win32-x64-msvc/lightningcss.win32-x64-msvc.node` porque o servidor Vite de dev (PIDs 1400/24228/12584) mantinha o binário em uso. Usuário autorizou encerrar somente esses PIDs; terceira execução de `npm ci` passou (`added 879 packages`). Ver `.planning/baseline.md` para os demais resultados do baseline.
+- [Native Offline / Fase 0] Working tree já vinha sujo na branch `main` com 10 arquivos modificados (Assets, UI buttons, hooks/useAssets, index.css, páginas ActiveControl/ORCAS/PagesDashboard). Branch `feat/native-offline` criada sem incluir essas mudanças; não serão tocadas nem commitadas.
+
+### Native Offline Initiative (Fase 0 — auditoria)
+
+- Status: Fase 0 concluída em `feat/native-offline`; aguardando revisão do usuário antes da Fase 1. Nenhum código funcional alterado.
+- Entregáveis: `docs/offline-audit.md`, `docs/offline-matrix.md`, `.planning/baseline.md`; config de emuladores em `firebase.json` + script `npm run emulators` (`demo-podsadministrator`, somente Auth + Firestore).
+- `/gsd-map-codebase` não foi reexecutado: `.planning/codebase/` já existe (7 docs, 2026-11-17) e está desatualizado para as preocupações nativas/offline.
+- Conflito de planejamento: `PROJECT.md:51` e `REQUIREMENTS.md:20` (SEC-09, `[x]`) proíbem persistência no navegador/IndexedDB; o novo escopo exige `persistentLocalCache`. Decisão do usuário de mudar isso é implícita no escopo atual, mas a atualização formal de PROJECT/REQUIREMENTS deve ser feita no limite de milestone, antes da Fase 1.
+- Decisões da Seção 11 que já se mostraram necessárias: pré-aquecimento + `InitialSyncDialog`, `cacheSizeBytes`, conflitos em documentos ricos, outbox de uploads (Drive/SharePoint/fileStorage), campos de auditoria novos (`rev`/`deviceId`), consolidação de repositórios duplicados. Decisões de Fase 4/5 (webviewInstallMode/code signing/scheme, distribuição Android/allowBackup) e Fase 6 (fila SQLite) permanecem pendentes. Google login nativo **não** é necessário agora (botões são decorativos; ver `offline-audit.md` §1).
+- Bloqueios de qualidade registrados no baseline: typecheck com 471 erros pré-existentes, lint com falha de configuração (`Plugin "." not found`), pytest não instalado; build web verde.
 
 ### Roadmap Evolution
 

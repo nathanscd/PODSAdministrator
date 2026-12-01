@@ -185,3 +185,21 @@ Cada requisito `v1` mapeado para exatamente uma fase do roadmap v2.0 (Phases 13�
 ---
 *Requirements defined: 2026-11-17*
 *Last updated: 2026-11-18 after Phase 13 plan 08 (SEC-01 through SEC-09 complete; traceability 55/55)*
+
+---
+
+## Native Offline Initiative — requisitos em registro (2026-12-01)
+
+Requisitos ainda não mapeados para fases GSD formais; o usuário forneceu o plano em 9 etapas (Fase 0–8). Registro resumido:
+
+- **NO-01**: abrir o app já logado sem internet e ler dados previamente sincronizados, sem spinner infinito.
+- **NO-02**: criar/editar/excluir nos módulos classe A offline e sincronizar automaticamente ao voltar a conexão.
+- **NO-03**: indicador de estado preciso (`synced`/`syncing`/`offline`/`offline-pending`/`error`), inclusive após fechar e reabrir com pendências.
+- **NO-04**: uma única inicialização de Firestore/Auth em `core/data/firebase.ts`; `src/firebase.ts` como re-export.
+- **NO-05**: runtime adapter isolado (`core/runtime/*`) com imports dinâmicos; nenhum import nativo fora dessa camada.
+- **NO-06**: `runtime.saveFile()` para todas as exportações; web idêntico ao atual.
+- **NO-07**: shells Tauri 2 (Windows) e Capacitor (Android) com config de origem congelada (identifier/appId/esquema).
+- **NO-08**: UI adaptativa (≤390px e ≥1280px), safe areas, reduced motion, bibliotecas pesadas sob demanda.
+- **NO-09**: testes unitários/E2E, CI e releases assinados; documentação e runbook de suporte.
+
+**Conflito a resolver no limite de milestone:** SEC-09 (linha 20, marcada como concluída) proíbe persistência em navegador; NO-01/NO-02 exigem IndexedDB via persistência local do Firestore. Não alterar regras ou índices sem aprovação explícita.

@@ -98,3 +98,15 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 *Last updated: 2026-11-17 after v2.0 milestone start*
+
+---
+
+## Native Offline Initiative (2026-12-01)
+
+**Goal:** tornar o mesmo código React instalável em Windows (Tauri 2), Android (Capacitor) e web (Firebase Hosting), com leitura/escrita offline reais e sincronização automática. Branch de trabalho: `feat/native-offline`.
+
+**Decisões do usuário (não reabrir):** React + Vite + TypeScript (SPA); Tauri 2 com `src-tauri` dentro de `apps/web`; Capacitor com `android` dentro de `apps/web`; Firestore como fonte de verdade com `persistentLocalCache` + `persistentMultipleTabManager`; camada de SO em `core/runtime/` (não `core/platform/`); sem novo backend; PWA/service worker fora de escopo.
+
+**Supersession registrada:** a constraint "sem persistência no navegador/IndexedDB" deste documento (linha 51) e o requisito SEC-09 em `REQUIREMENTS.md` são substituídos pelo requisito de cache offline local do Firestore. Atualização formal dessas seções fica marcada para o limite de milestone, antes da Fase 1; nenhuma regra de segurança foi alterada em Phase 0.
+
+**Fase 0:** auditoria entregue em `docs/offline-audit.md`, matriz em `docs/offline-matrix.md`, baseline em `.planning/baseline.md`. Aguardando revisão antes da Fase 1.
