@@ -1,0 +1,136 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e14]:
+    - link "Pular para o conteúdo" [ref=f1e15] [cursor=pointer]:
+      - /url: "#main-content"
+    - complementary [ref=f1e17]:
+      - generic [ref=f1e18]:
+        - generic [ref=f1e19]:
+          - generic [ref=f1e20]:
+            - generic [ref=f1e21]: P
+            - generic [ref=f1e22]:
+              - paragraph [ref=f1e23]: PODS
+              - paragraph [ref=f1e24]: Administrator
+          - button "Recolher sidebar" [ref=f1e26]
+        - textbox "Buscar ou ir para..." [ref=f1e29]
+        - button "Notificações" [ref=f1e31]
+        - navigation [ref=f1e38]:
+          - generic [ref=f1e39]:
+            - paragraph [ref=f1e40]: Principal
+            - generic [ref=f1e41]:
+              - link "Início" [ref=f1e42] [cursor=pointer]:
+                - /url: /
+              - link "Gerenciador de tarefas" [ref=f1e48] [cursor=pointer]:
+                - /url: /task-tracker
+          - generic [ref=f1e54]:
+            - paragraph [ref=f1e55]: Trabalho
+            - generic [ref=f1e56]:
+              - link "Documentos" [ref=f1e57] [cursor=pointer]:
+                - /url: /documentos
+              - link "Quadros" [ref=f1e63] [cursor=pointer]:
+                - /url: /todo
+              - link "Oportunidades" [ref=f1e69] [cursor=pointer]:
+                - /url: /opportunities
+          - generic [ref=f1e73]:
+            - paragraph [ref=f1e74]: Análises
+            - generic [ref=f1e75]:
+              - link "Comparação de planilhas" [ref=f1e76] [cursor=pointer]:
+                - /url: /comparacao
+              - link "Relatórios" [ref=f1e82] [cursor=pointer]:
+                - /url: /reports
+              - link "Pesquisa e notícias" [ref=f1e87] [cursor=pointer]:
+                - /url: /pesquisas
+              - link "Arquivos conectados" [ref=f1e93] [cursor=pointer]:
+                - /url: /documents
+        - generic [ref=f1e98]:
+          - button "Configurações" [ref=f1e99]
+          - generic [ref=f1e105]:
+            - button [ref=f1e106]:
+              - generic [ref=f1e108]:
+                - paragraph [ref=f1e109]: Nathanael Secundo Cardoso
+                - paragraph [ref=f1e110]: nathanael.secundo@eletraenergy.com
+            - button "Sair" [ref=f1e111]
+      - separator "Redimensionar sidebar" [ref=f1e112]
+    - main [ref=f1e114]:
+      - main [ref=f1e116]:
+        - generic [ref=f1e117]:
+          - generic:
+            - generic:
+              - generic:
+                - heading "Pesquisa e Inteligência" [level=1]
+                - paragraph: Acompanhe notícias do setor elétrico, oportunidades públicas e gere relatórios analíticos com dados realmente úteis.
+          - generic [ref=f1e118]:
+            - generic [ref=f1e119]:
+              - heading "Pesquisa ETL" [level=2] [ref=f1e124]
+              - paragraph [ref=f1e125]: Descreva a análise desejada e gere um relatório completo.
+            - generic [ref=f1e127]:
+              - 'textbox "Ex.: Analise o mercado brasileiro de medidores inteligentes em 2026 e identifique tendências, empresas, riscos e oportunidades..." [ref=f1e128]'
+              - generic [ref=f1e129]:
+                - generic [ref=f1e130]:
+                  - button "api" [ref=f1e131]
+                  - button "db" [ref=f1e132]
+                  - button "web" [ref=f1e133]
+                  - button "docs" [ref=f1e134]
+                - button "Gerar relatório" [disabled]
+            - generic [ref=f1e135]:
+              - generic [ref=f1e136]:
+                - generic [ref=f1e137]:
+                  - heading "Reports anteriores" [level=3] [ref=f1e138]
+                  - paragraph [ref=f1e139]: Arquivos gerados por você
+                - generic [ref=f1e140]: "1"
+              - generic [ref=f1e142]:
+                - button [ref=f1e147]:
+                  - paragraph [ref=f1e148]: MERCADO DE MEDIÇÃO
+                  - paragraph [ref=f1e149]: 01 de dezembro de 2026
+                - button "Excluir report" [ref=f1e150]
+          - generic [ref=f1e151]:
+            - generic [ref=f1e152]:
+              - generic [ref=f1e153]:
+                - heading "Mercado em movimento" [level=2] [ref=f1e154]
+                - paragraph [ref=f1e155]: Notícias e oportunidades filtradas, carregadas sob demanda.
+              - button "Atualizar" [disabled]
+            - generic [ref=f1e156]:
+              - generic [ref=f1e157]:
+                - generic [ref=f1e158]:
+                  - generic [ref=f1e160]: Filtros avançados
+                  - generic [ref=f1e161]: 0 resultados
+                - button "Limpar filtros" [ref=f1e162]
+              - generic [ref=f1e163]:
+                - textbox "Buscar tema, empresa, órgão ou palavra-chave" [ref=f1e168]: medidor inteligente AMI AMR medição elétrica
+                - combobox [ref=f1e169]:
+                  - generic [ref=f1e170]: relevance
+                  - img [aria-hidden]: ▼
+                - textbox [aria-hidden] [ref=f1e171]: relevance
+                - combobox [ref=f1e172]:
+                  - generic [ref=f1e173]: "0"
+                  - img [aria-hidden]: ▼
+                - textbox [aria-hidden] [ref=f1e174]: "0"
+              - generic [ref=f1e175]:
+                - generic [ref=f1e176]:
+                  - text: Fonte das notícias
+                  - combobox [ref=f1e177]:
+                    - generic [ref=f1e178]: all
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f1e179]: all
+                - generic [ref=f1e180]:
+                  - text: Categoria
+                  - combobox [ref=f1e181]:
+                    - generic [ref=f1e182]: all
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f1e183]: all
+                - generic [ref=f1e184]:
+                  - text: UF das licitações
+                  - combobox [ref=f1e185]:
+                    - generic [ref=f1e186]: all
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f1e187]: all
+              - generic [ref=f1e188]: As licitações são filtradas automaticamente para o portfólio da Eletra Energy Solutions.
+            - generic [ref=f1e192]:
+              - generic [ref=f1e194]:
+                - generic [ref=f1e195]:
+                  - heading "Notícias" [level=3] [ref=f1e196]
+                  - generic [ref=f1e197]: "0"
+                - button "Salvos (0)" [ref=f1e198]
+              - generic [ref=f1e205]:
+                - heading "Licitações Eletra" [level=3] [ref=f1e206]
+                - generic [ref=f1e207]: "0"
+  - region "Notifications alt+T"

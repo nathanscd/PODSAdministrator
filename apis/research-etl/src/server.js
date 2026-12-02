@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createHash } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import { extractAll, extractProcurement } from "./services/extractionService.js";
@@ -8,6 +9,10 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/health", (_, res) => res.json({ status: "ok" }));
+
+function stableId(value) {
+  return createHash("sha1").update(String(value)).digest("hex").slice(0, 16);
+}
 
 
 async function webSearch(query) {
@@ -92,19 +97,27 @@ async function callGroq(systemPrompt, userPrompt) {
 }
 
 async function fetchNews(req, res) {
-  const query = String(req.query.q || "setor elétrico medidores Eletra").trim();
+  const query = String(req.query.q || "medidor inteligente AMI AMR medição elétrica").trim();
   try {
-    const result = await extractAll({ query, includeTender: false });
-    const news = result.records
-      .filter((record) => record.source_type === "news")
-      .sort((left, right) => (right.relevance_score || 0) - (left.relevance_score || 0));
+    const result = await extractAll({
+      query,
+      includeTender: false,
+      page: req.query.page,
+      pageSize: req.query.pageSize,
+      source: String(req.query.source || ""),
+      category: String(req.query.category || ""),
+      sort: String(req.query.sort || "relevance"),
+      minRelevance: Number(req.query.minRelevance) || 0,
+    });
 
     res.json({
-      items: news.map((record) => ({
+      items: result.records.map((record) => ({
+        id: stableId(record.id_external || record.original_url || record.title),
         title: record.title,
         summary: record.description,
         url: record.original_url,
         source: record.source,
+        image: record.raw_data?.image || "",
         publishedAt: record.published_at,
         collectedAt: record.collected_at,
         category: record.category,
@@ -113,6 +126,8 @@ async function fetchNews(req, res) {
       })),
       status: result.status,
       query,
+      total: result.total,
+      pagination: result.pagination,
       source_status: result.source_status,
       updatedAt: new Date().toISOString(),
     });
@@ -124,13 +139,18 @@ async function fetchNews(req, res) {
 async function fetchTenders(req, res) {
   const query = String(req.query.q || "medidor inteligente medição elétrica AMI AMR").trim();
   try {
-    const result = await extractProcurement({ query });
-    const tenders = result.records
-      .filter((record) => record.source_type === "procurement")
-      .sort((left, right) => (right.relevance_score || 0) - (left.relevance_score || 0));
+    const result = await extractProcurement({
+      query,
+      page: req.query.page,
+      pageSize: req.query.pageSize,
+      state: String(req.query.state || ''),
+      source: String(req.query.source || ''),
+      sort: String(req.query.sort || 'relevance'),
+      minRelevance: Number(req.query.minRelevance) || 0,
+    });
 
     res.json({
-      items: tenders.map((record) => ({
+      items: result.records.map((record) => ({
         id: record.id_external,
         title: record.title,
         description: record.description,
@@ -147,6 +167,8 @@ async function fetchTenders(req, res) {
       })),
       status: result.status,
       query,
+      total: result.total,
+      pagination: result.pagination,
       source_status: result.source_status,
       updatedAt: new Date().toISOString(),
     });
@@ -166,8 +188,9 @@ async function research(req, res) {
     console.log(`[ETL] Tema: "${theme}"`);
     console.log("[ETL] Buscando dados na web...");
 
+    const year = new Date().getFullYear();
     const [r1, r2, r3] = await Promise.all([
-      webSearch(`${theme} dados estatísticas 2024 2025`),
+      webSearch(`${theme} dados estatísticas ${year - 1} ${year}`),
       webSearch(`${theme} mercado análise relatório`),
       webSearch(`${theme} comparativo ranking players`),
     ]);
@@ -293,11 +316,11 @@ app.get("/api/tenders", fetchTenders);
 app.post("/api/research", research);
 app.post("/api/claude", research);
 app.post("/api/extract", async (req, res) => {
-  const { url, cssSelector } = req.body;
-  if (!url || !cssSelector) return res.status(400).json({ error: "URL e cssSelector são obrigatórios." });
+  const { query, source } = req.body;
+  if (!query) return res.status(400).json({ error: "query é obrigatório." });
 
   try {
-    const result = await extractAll(url, cssSelector);
+    const result = await extractAll({ query: String(query), source: String(source || ""), includeTender: false });
     res.json({ result });
   } catch (error) {
     res.status(500).json({ error: "Erro ao extrair dados.", detail: error.message });

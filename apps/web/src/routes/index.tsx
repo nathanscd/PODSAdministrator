@@ -29,6 +29,7 @@ const EquipmentControl = lazy(() => import("../pages/ActiveControl"));
 const ChipControl = lazy(() => import("../pages/ChipControl"));
 const Reports = lazy(() => import("../pages/Reports"));
 const ETLResearch = lazy(() => import("../pages/ETLResearch"));
+const SharedNewsPage = lazy(() => import("../pages/SharedNewsPage"));
 const SettingsPage = lazy(() => import("../pages/SettingsPage"));
 const DocumentsPage = lazy(() => import("../pages/DocumentsPage"));
 const PresentationsPage = lazy(() => import("../pages/PresentationsPage"));
@@ -56,6 +57,7 @@ function AppRoutes() {
         <Route path="/testbook/streetlight" element={<Streetlight />} />
         <Route path="/testbook/zeus" element={<Zeus />} />
         <Route path="/testbook/HybridNIC" element={<HybridNIC />} />
+        <Route path="/noticia/:id" element={<SharedNewsPage />} />
 
         <Route element={<PrivateRoute />}>
           <Route element={<Layout />}>

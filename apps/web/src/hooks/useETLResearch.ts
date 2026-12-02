@@ -15,11 +15,16 @@ import { useAuth } from "../contexts/AuthContext";
 import type { ReportData } from "../types";
 
 export interface NewsItem {
+  id: string;
   title: string;
   summary: string;
   url: string;
   source: string;
+  image: string;
   publishedAt: string | null;
+  category?: string;
+  keywords?: string[];
+  relevanceScore?: number;
 }
 
 export interface TenderItem {
@@ -34,6 +39,7 @@ export interface TenderItem {
   proposalDeadline: string | null;
   url: string;
   source: string;
+  relevanceScore?: number;
 }
 
 export interface SavedReport {
@@ -47,6 +53,14 @@ export interface SavedReport {
 
 type ServerStatus = "unknown" | "checking" | "waking" | "online" | "offline";
 
+type ParsedReport = {
+  summary?: string;
+  metrics?: ReportData["metrics"];
+  comparisons?: ReportData["comparisons"];
+  insights?: ReportData["insights"];
+  sources?: string[];
+};
+
 const PROXY_URL = (
   import.meta.env.VITE_ETL_API_URL || "https://podsadministrator.onrender.com"
 ).replace(/\/+$/, "");
@@ -55,6 +69,13 @@ const API_URL = `${PROXY_URL}/api/research`;
 const LEGACY_API_URL = `${PROXY_URL}/api/claude`;
 const WAKE_TIMEOUT_MS = 60_000;
 const HEALTH_POLL_MS = 5_000;
+
+const SOURCE_LABELS: Record<string, string> = {
+  api: "APIs e dados públicos",
+  db: "base interna do sistema",
+  web: "pesquisa web",
+  docs: "documentos do sistema",
+};
 
 export const useETLResearch = () => {
   const { user } = useAuth();
@@ -72,10 +93,7 @@ export const useETLResearch = () => {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [serverStatus, setServerStatus] = useState<ServerStatus>("unknown");
-  const [news, setNews] = useState<NewsItem[]>([]);
-  const [tenders, setTenders] = useState<TenderItem[]>([]);
   const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
-  const [marketLoading, setMarketLoading] = useState(false);
 
   const pingServer = async (): Promise<boolean> => {
     try {
@@ -89,7 +107,7 @@ export const useETLResearch = () => {
   };
 
   const wakeServer = async (
-    onStatus: (s: ServerStatus) => void,
+    onStatus: (state: ServerStatus) => void,
   ): Promise<boolean> => {
     onStatus("waking");
     const deadline = Date.now() + WAKE_TIMEOUT_MS;
@@ -99,7 +117,7 @@ export const useETLResearch = () => {
         onStatus("online");
         return true;
       }
-      await new Promise((r) => setTimeout(r, HEALTH_POLL_MS));
+      await new Promise((resolve) => setTimeout(resolve, HEALTH_POLL_MS));
     }
     onStatus("offline");
     return false;
@@ -107,9 +125,13 @@ export const useETLResearch = () => {
 
   const fetchRealReport = async (
     theme: string,
-    _sources: Record<string, boolean>,
+    selectedSources: Record<string, boolean>,
   ): Promise<ReportData> => {
+    const selected = Object.entries(selectedSources)
+      .filter(([, enabled]) => enabled)
+      .map(([key]) => SOURCE_LABELS[key] || key);
     const prompt = `Faça uma pesquisa detalhada e real sobre: "${theme}".
+Fontes priorizadas: ${selected.join(", ") || "fontes públicas"}.
 Use web search para buscar dados concretos e atuais. Consulte múltiplas fontes.
 Retorne SOMENTE um objeto JSON válido, sem markdown, sem backticks, com esta estrutura:
 {
@@ -146,13 +168,13 @@ Responda em português do Brasil.`;
     if (data.error) throw new Error(data.error);
     const rawText: string = data.text ?? "";
 
-    let parsed: any;
+    let parsed: ParsedReport;
     try {
       parsed = JSON.parse(rawText.replace(/```json|```/g, "").trim());
     } catch {
       const match = rawText.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else throw new Error("Resposta inválida da API. Tente novamente.");
+      if (!match) throw new Error("Resposta inválida da API. Tente novamente.");
+      parsed = JSON.parse(match[0]);
     }
 
     return {
@@ -172,36 +194,7 @@ Responda em português do Brasil.`;
 
   useEffect(() => {
     setServerStatus("checking");
-    pingServer().then((ok) => setServerStatus(ok ? "online" : "unknown"));
-
-    let cancelled = false;
-    const loadMarket = async () => {
-      setMarketLoading(true);
-      try {
-        const [newsResponse, tenderResponse] = await Promise.all([
-          fetch(
-            `${PROXY_URL}/api/news?q=mercado de energia medidores elétricos Eletra Energy Solutions`,
-          ),
-          fetch(`${PROXY_URL}/api/tenders?q=ELETRA`),
-        ]);
-        const [newsData, tenderData] = await Promise.all([
-          newsResponse.ok ? newsResponse.json() : { items: [] },
-          tenderResponse.ok ? tenderResponse.json() : { items: [] },
-        ]);
-        if (!cancelled) {
-          setNews(Array.isArray(newsData.items) ? newsData.items : []);
-          setTenders(Array.isArray(tenderData.items) ? tenderData.items : []);
-        }
-      } catch (loadError) {
-        console.error(loadError);
-      } finally {
-        if (!cancelled) setMarketLoading(false);
-      }
-    };
-    void loadMarket();
-    return () => {
-      cancelled = true;
-    };
+    void pingServer().then((ok) => setServerStatus(ok ? "online" : "unknown"));
   }, []);
 
   useEffect(() => {
@@ -225,12 +218,12 @@ Responda em português do Brasil.`;
   }, [user?.uid]);
 
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (status === "extracting" || status === "transforming") {
       interval = setInterval(
         () =>
-          setProgress((p) =>
-            Math.min(p + Math.floor(Math.random() * 8) + 3, 95),
+          setProgress((current) =>
+            Math.min(current + Math.floor(Math.random() * 8) + 3, 95),
           ),
         400,
       );
@@ -238,13 +231,15 @@ Responda em português do Brasil.`;
     if (status === "loading") {
       interval = setInterval(
         () =>
-          setProgress((p) =>
-            Math.min(p + Math.floor(Math.random() * 15) + 5, 98),
+          setProgress((current) =>
+            Math.min(current + Math.floor(Math.random() * 15) + 5, 98),
           ),
         300,
       );
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [status]);
 
   const handleStartETL = async () => {
@@ -254,7 +249,7 @@ Responda em português do Brasil.`;
       const ok = await wakeServer(setServerStatus);
       if (!ok) {
         setErrorMsg(
-          "Servidor proxy offline. Clique em 'Offline — tentar novamente' e aguarde ~30 segundos.",
+          "Servidor proxy offline. Tente novamente em instantes.",
         );
         setStatus("error");
         return;
@@ -267,7 +262,7 @@ Responda em português do Brasil.`;
     setErrorMsg("");
 
     try {
-      await new Promise((r) => setTimeout(r, 1800));
+      await new Promise((resolve) => setTimeout(resolve, 1800));
       setStatus("transforming");
       setProgress(0);
 
@@ -275,9 +270,9 @@ Responda em português do Brasil.`;
 
       setStatus("loading");
       setProgress(0);
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((resolve) => setTimeout(resolve, 800));
       setProgress(100);
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((resolve) => setTimeout(resolve, 400));
 
       await addDoc(collection(db, "reports"), {
         title: result.theme,
@@ -289,8 +284,8 @@ Responda em português do Brasil.`;
 
       setReportData(result);
       setStatus("done");
-    } catch (err: any) {
-      setErrorMsg(err.message ?? "Erro desconhecido");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Erro desconhecido");
       setStatus("error");
     }
   };
@@ -320,10 +315,7 @@ Responda em português do Brasil.`;
     reportData,
     errorMsg,
     serverStatus,
-    news,
-    tenders,
     savedReports,
-    marketLoading,
     handleStartETL,
     handleWake,
     openSavedReport,

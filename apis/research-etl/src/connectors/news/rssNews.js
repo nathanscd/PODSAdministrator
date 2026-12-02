@@ -15,6 +15,10 @@ export async function collectRssNews({ name, url }) {
       || item.match(/<guid[^>]*>([\s\S]*?)<\/guid>/i)?.[1]
       || '').trim();
     const date = item.match(/<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/[^>]+>/i)?.[1]?.trim() || null;
+    const image = item.match(/<(?:media:thumbnail|media:content)[^>]+url=["']([^"']+)/i)?.[1]
+      || item.match(/<enclosure[^>]+url=["']([^"']+)/i)?.[1]
+      || item.match(/<image[^>]*>([\s\S]*?)<\/image>/i)?.[1]?.match(/<url[^>]*>([\s\S]*?)<\/url>/i)?.[1]
+      || '';
 
     if (!title || !link) return null;
     return {
@@ -26,7 +30,7 @@ export async function collectRssNews({ name, url }) {
       original_url: link,
       published_at: date,
       collected_at: new Date().toISOString(),
-      raw_data: { rss_item: item.slice(0, 4000) },
+      raw_data: { rss_item: item.slice(0, 4000), image },
     };
   }).filter(Boolean);
 }

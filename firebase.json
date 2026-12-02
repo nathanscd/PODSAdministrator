@@ -35,6 +35,13 @@
     ],
     "rewrites": [
       {
+        "source": "/n/**",
+        "function": {
+          "functionId": "newsShareCard",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

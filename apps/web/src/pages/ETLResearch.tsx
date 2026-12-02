@@ -2,26 +2,36 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bookmark,
   Clock3,
   ExternalLink,
   FileBarChart,
   Landmark,
   Loader2,
+  RefreshCw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import PageTransition from "../components/PageTransition";
 import { useTitle } from "../hooks/useTitle";
 import { useLang } from "../contexts/LangContext";
+import { useAuth } from "../contexts/AuthContext";
 import {
   useETLResearch,
   type NewsItem,
   type SavedReport,
-  type TenderItem,
 } from "../hooks/useETLResearch";
+import { useMarketFeed } from "../hooks/useMarketFeed";
+import { useSavedNews } from "../hooks/useSavedNews";
 import { ETLProgress } from "../components/ETL/ETLProgress";
 import { ETLResult } from "../components/ETL/ETLResult";
+import { NewsCard } from "../components/ETL/NewsCard";
+import { TenderCard } from "../components/ETL/TenderCard";
+import { MarketFilters } from "../components/ETL/MarketFilters";
+import { PaginationControls } from "../components/ETL/PaginationControls";
+import { ShareNewsDialog } from "../components/ETL/ShareNewsDialog";
 import { PageHero } from "../components/ui/page-hero";
 import {
   Card,
@@ -42,18 +52,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "../components/ui/pagination";
 import { useEffect, useMemo, useState } from "react";
+import { buildShareText, createShareLinkUrl, newsId } from "../utils/newsSharing";
+
+type ArticleData = {
+  title: string;
+  description: string;
+  image: string;
+  body: string;
+  sourceUrl: string;
+  collectedAt: string;
+};
 
 export default function EtlResearch() {
   const { t } = useLang();
+  const { user } = useAuth();
   useTitle(`${t.sidebar.etlSearch} - PODS Administrator`);
 
   const {
@@ -65,33 +78,45 @@ export default function EtlResearch() {
     progress,
     reportData,
     errorMsg,
-    news,
-    tenders,
     savedReports,
-    marketLoading,
     openSavedReport,
     deleteSavedReport,
     handleStartETL,
   } = useETLResearch();
 
+  const {
+    filters,
+    updateFilter,
+    resetFilters,
+    news,
+    tenders,
+    newsLoading,
+    tendersLoading,
+    newsPagination,
+    tendersPagination,
+    newsPage,
+    tendersPage,
+    setNewsPage,
+    setTendersPage,
+    error: feedError,
+    refresh,
+  } = useMarketFeed();
+
+  const { savedNews, isSaved, toggleSave, saving, savedIds } = useSavedNews();
+
   const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
   const [articleLoading, setArticleLoading] = useState(false);
-  const [articleData, setArticleData] = useState<{
-    title: string;
-    description: string;
-    image: string;
-    body: string;
-    sourceUrl: string;
-    collectedAt: string;
-  } | null>(null);
+  const [articleData, setArticleData] = useState<ArticleData | null>(null);
+  const [shareTarget, setShareTarget] = useState<NewsItem | null>(null);
+  const [shareLink, setShareLink] = useState("");
+  const [shareLoading, setShareLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [reportOpen, setReportOpen] = useState(true);
 
-  const [newsPage, setNewsPage] = useState(1);
-  const NEWS_PAGE_SIZE = 6;
-  const newsTotalPages = Math.max(1, Math.ceil(news.length / NEWS_PAGE_SIZE));
-  const paginatedNews = useMemo(() => {
-    const start = (newsPage - 1) * NEWS_PAGE_SIZE;
-    return news.slice(start, start + NEWS_PAGE_SIZE);
-  }, [news, newsPage]);
+  useEffect(() => {
+    if (reportData) setReportOpen(true);
+  }, [reportData]);
 
   const isRunning =
     status === "extracting" ||
@@ -99,6 +124,19 @@ export default function EtlResearch() {
     status === "loading";
   const buttonDisabled =
     !theme || Object.values(sources).every((value) => !value) || isRunning;
+
+  const visibleNews = useMemo<NewsItem[]>(() => {
+    if (!savedOnly) return news;
+    return savedNews.map((item) => ({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      url: item.url,
+      source: item.source,
+      image: item.image || "",
+      publishedAt: item.publishedAt ?? null,
+    }));
+  }, [news, savedNews, savedOnly]);
 
   const openArticle = async (item: NewsItem) => {
     setSelectedArticle(item);
@@ -117,7 +155,7 @@ export default function EtlResearch() {
       setArticleData({
         title: item.title,
         description: item.summary,
-        image: "",
+        image: item.image || "",
         body: item.summary,
         sourceUrl: item.url,
         collectedAt: new Date().toISOString(),
@@ -127,17 +165,45 @@ export default function EtlResearch() {
     }
   };
 
-  useEffect(() => {
-    setNewsPage(1);
-  }, [news]);
+  const handleShare = async (item: NewsItem) => {
+    if (!user) return;
+    setShareTarget(item);
+    setShareLink("");
+    setCopied(false);
+    setShareLoading(true);
+    try {
+      setShareLink(await createShareLinkUrl(item, user));
+    } catch {
+      setShareLink("");
+    } finally {
+      setShareLoading(false);
+    }
+  };
 
-  if (marketLoading) {
-    return (
-      <PageTransition>
-        <FullPageLoading />
-      </PageTransition>
-    );
-  }
+  const handleCopy = async () => {
+    if (!shareLink || !shareTarget) return;
+    await navigator.clipboard.writeText(buildShareText(shareTarget, shareLink));
+    setCopied(true);
+  };
+
+  const handleWhatsApp = () => {
+    if (!shareLink || !shareTarget) return;
+    const text = encodeURIComponent(buildShareText(shareTarget, shareLink));
+    window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+  };
+
+  const handleNativeShare = async () => {
+    if (!shareTarget || !shareLink) return;
+    if (navigator.share) {
+      await navigator.share({
+        title: shareTarget.title,
+        text: `${shareTarget.summary}\n\nLeia na íntegra: ${shareTarget.url}`,
+        url: shareLink,
+      });
+      return;
+    }
+    await handleCopy();
+  };
 
   return (
     <PageTransition>
@@ -149,15 +215,13 @@ export default function EtlResearch() {
             icon={<Search className="h-6 w-6" />}
           />
 
-          <div className="space-y-6">
-            {isRunning && <ETLProgress status={status} progress={progress} />}
-            {status === "error" && (
-              <Alert variant="destructive">
-                <AlertTitle>Pesquisa não concluída</AlertTitle>
-                <AlertDescription>{errorMsg}</AlertDescription>
-              </Alert>
-            )}
-          </div>
+          {isRunning && <ETLProgress status={status} progress={progress} />}
+          {status === "error" && (
+            <Alert variant="destructive">
+              <AlertTitle>Pesquisa não concluída</AlertTitle>
+              <AlertDescription>{errorMsg}</AlertDescription>
+            </Alert>
+          )}
 
           <section className="space-y-4">
             <div>
@@ -212,35 +276,38 @@ export default function EtlResearch() {
                       </button>
                     ))}
                   </div>
-                  <Button
-                    onClick={handleStartETL}
-                    disabled={buttonDisabled}
-                    className="min-w-40 rounded-full"
-                  >
-                    {isRunning ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Sparkles />
-                    )}
+                  <Button onClick={handleStartETL} disabled={buttonDisabled} className="min-w-40 rounded-full">
+                    {isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
                     {isRunning ? "Gerando relatório" : "Gerar relatório"}
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
-            {isRunning && <ETLProgress status={status} progress={progress} />}
-            {status === "error" && (
-              <Alert variant="destructive">
-                <AlertTitle>Pesquisa não concluída</AlertTitle>
-                <AlertDescription>{errorMsg}</AlertDescription>
-              </Alert>
-            )}
-
             <AnimatePresence>
-              {status === "done" && reportData && (
-                <ETLResult reportData={reportData} />
+              {status === "done" && reportData && reportOpen && (
+                <ETLResult reportData={reportData} onClose={() => setReportOpen(false)} />
               )}
             </AnimatePresence>
+
+            {status === "done" && reportData && !reportOpen && (
+              <Card className="border-[var(--border-color)] bg-[var(--card-bg)]">
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
+                      <FileBarChart className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{reportData.theme}</p>
+                      <p className="text-xs text-[var(--text-secondary)]">Relatório fechado · {reportData.date}</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>
+                    Abrir relatório
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
 
             <div className="pt-2">
               <div className="mb-3 flex items-center justify-between">
@@ -252,9 +319,7 @@ export default function EtlResearch() {
                     Arquivos gerados por você
                   </p>
                 </div>
-                {savedReports.length > 0 && (
-                  <Badge variant="outline">{savedReports.length}</Badge>
-                )}
+                {savedReports.length > 0 && <Badge variant="outline">{savedReports.length}</Badge>}
               </div>
               {savedReports.length === 0 ? (
                 <Card className="border-dashed border-[var(--border-color)] bg-[var(--card-bg)]/50">
@@ -263,9 +328,7 @@ export default function EtlResearch() {
                       <Clock3 className="size-4" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-[var(--text-primary)]">
-                        Nenhum report salvo
-                      </p>
+                      <p className="text-sm font-medium text-[var(--text-primary)]">Nenhum report salvo</p>
                       <p className="text-xs text-[var(--text-secondary)]">
                         Seu histórico aparecerá aqui após a primeira geração.
                       </p>
@@ -274,7 +337,7 @@ export default function EtlResearch() {
                 </Card>
               ) : (
                 <div className="grid gap-2 md:grid-cols-2">
-                  {savedReports.slice(0, 6).map((report) => (
+                  {savedReports.slice(0, 6).map((report: SavedReport) => (
                     <div
                       key={report.id}
                       className="group flex items-center gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--card-bg)] p-3 transition-all hover:border-[var(--accent-color)]/40"
@@ -282,17 +345,9 @@ export default function EtlResearch() {
                       <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
                         <FileBarChart className="size-4" />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => openSavedReport(report)}
-                        className="min-w-0 flex-1 text-left"
-                      >
-                        <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                          {report.title}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                          {report.reportData.date}
-                        </p>
+                      <button type="button" onClick={() => openSavedReport(report)} className="min-w-0 flex-1 text-left">
+                        <p className="truncate text-sm font-medium text-[var(--text-primary)]">{report.title}</p>
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{report.reportData.date}</p>
                       </button>
                       <Button
                         variant="ghost"
@@ -309,72 +364,105 @@ export default function EtlResearch() {
             </div>
           </section>
 
-          <section className="space-y-8 border-t border-[var(--border-color)] pt-8">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-                Mercado em movimento
-              </h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Notícias do setor elétrico e oportunidades públicas em um só
-                lugar.
-              </p>
+          <section className="space-y-6 border-t border-[var(--border-color)] pt-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+                  Mercado em movimento
+                </h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Notícias e oportunidades filtradas, carregadas sob demanda.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={refresh} disabled={newsLoading || tendersLoading}>
+                <RefreshCw className={newsLoading || tendersLoading ? "animate-spin" : ""} />
+                Atualizar
+              </Button>
             </div>
+
+            {feedError && (
+              <Alert variant="destructive">
+                <AlertTitle>Não foi possível atualizar o mercado</AlertTitle>
+                <AlertDescription>{feedError}</AlertDescription>
+              </Alert>
+            )}
+
+            <MarketFilters
+              filters={filters}
+              updateFilter={updateFilter}
+              resetFilters={resetFilters}
+              newsTotal={newsPagination.total}
+              tendersTotal={tendersPagination.total}
+            />
 
             <div className="grid gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    Notícias
-                  </h3>
-                  <Badge variant="outline">{news.length}</Badge>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">Notícias</h3>
+                    <Badge variant="outline">{newsPagination.total}</Badge>
+                  </div>
+                  <Button
+                    variant={savedOnly ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setSavedOnly((current) => !current)}
+                  >
+                    <Bookmark className={savedOnly ? "fill-current" : ""} />
+                    Salvos ({savedIds.size})
+                  </Button>
                 </div>
-                {marketLoading ? (
-                  <LoadingCards />
-                ) : (
+
+                {newsLoading ? (
                   <div className="grid gap-3 md:grid-cols-2">
-                    {paginatedNews.map((item, index) => (
-                      <motion.button
-                        key={`${item.title}-${index}`}
-                        type="button"
-                        onClick={() => openArticle(item)}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.04 }}
-                        className="group text-left"
-                      >
-                        <Card className="h-full border-[var(--border-color)]/70 bg-[var(--card-bg)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[var(--accent-color)]/40">
-                          <CardHeader className="pb-3">
-                            <Badge variant="outline" className="w-fit">
-                              {item.source}
-                            </Badge>
-                            <CardTitle className="mt-2 line-clamp-2 text-base">
-                              {item.title}
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <CardDescription className="line-clamp-3">
-                              {item.summary}
-                            </CardDescription>
-                            <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-color)]">
-                              Ler notícia <ExternalLink className="size-3" />
-                            </span>
-                          </CardContent>
-                        </Card>
-                      </motion.button>
+                    {[1, 2, 3, 4].map((item) => (
+                      <Skeleton key={item} className="h-52 rounded-2xl" />
                     ))}
                   </div>
+                ) : visibleNews.length === 0 ? (
+                  <Card className="border-dashed border-[var(--border-color)] bg-[var(--card-bg)]/50">
+                    <CardContent className="py-8 text-center text-sm text-[var(--text-secondary)]">
+                      {savedOnly ? "Nenhuma notícia salva ainda." : "Nenhuma notícia encontrada para estes filtros."}
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {visibleNews.map((item, index) => (
+                      <NewsCard
+                        key={newsId(item)}
+                        news={item}
+                        index={index}
+                        saved={isSaved(newsId(item))}
+                        saving={saving === newsId(item)}
+                        onOpen={openArticle}
+                        onToggleSave={toggleSave}
+                        onShare={handleShare}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {!savedOnly && (
+                  <PaginationControls
+                    page={newsPage}
+                    totalPages={newsPagination.totalPages}
+                    total={newsPagination.total}
+                    onPageChange={setNewsPage}
+                    disabled={newsLoading}
+                  />
                 )}
               </div>
 
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    Licitações abertas
-                  </h3>
-                  <Badge variant="outline">{tenders.length}</Badge>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">Licitações Eletra</h3>
+                  <Badge variant="outline">{tendersPagination.total}</Badge>
                 </div>
-                {marketLoading ? (
-                  <LoadingCards />
+                {tendersLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((item) => (
+                      <Skeleton key={item} className="h-24 rounded-xl" />
+                    ))}
+                  </div>
                 ) : tenders.length === 0 ? (
                   <Card className="border-dashed border-[var(--border-color)] bg-[var(--card-bg)]/50">
                     <CardContent className="flex min-h-28 items-center gap-3 py-5">
@@ -383,58 +471,29 @@ export default function EtlResearch() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-[var(--text-primary)]">
-                          Nenhuma licitação confirmada encontrada
+                          Nenhuma licitação encontrada
                         </p>
                         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                          A consulta pública não retornou oportunidades
-                          verificáveis no momento.
+                          Ajuste o termo buscado ou a UF para ver mais oportunidades.
                         </p>
                       </div>
                     </CardContent>
                   </Card>
                 ) : (
                   <div className="space-y-2">
-                    {tenders.slice(0, 8).map((item, index) => (
-                      <motion.div
-                        key={item.id || index}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.04 }}
-                        className="rounded-xl border border-[var(--border-color)] bg-[var(--card-bg)] p-3 transition-all hover:border-[var(--accent-color)]/40"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
-                            <Landmark className="size-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-sm font-medium text-[var(--text-primary)]">
-                              {item.title}
-                            </p>
-                            <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]">
-                              {[item.organ, item.city, item.state]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            render={
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noreferrer"
-                              />
-                            }
-                            aria-label="Abrir edital"
-                          >
-                            <ExternalLink />
-                          </Button>
-                        </div>
-                      </motion.div>
+                    {tenders.map((item, index) => (
+                      <TenderCard key={item.id || `${item.url}-${index}`} tender={item} index={index} />
                     ))}
                   </div>
                 )}
+
+                <PaginationControls
+                  page={tendersPage}
+                  totalPages={tendersPagination.totalPages}
+                  total={tendersPagination.total}
+                  onPageChange={setTendersPage}
+                  disabled={tendersLoading}
+                />
               </div>
             </div>
           </section>
@@ -450,6 +509,7 @@ export default function EtlResearch() {
           >
             <DialogContent
               showCloseButton
+              data-lenis-prevent
               className="max-h-[90vh] w-[min(92vw,900px)] max-w-none overflow-y-auto rounded-2xl border-[var(--border-color)] bg-[var(--card-bg)] p-0 sm:max-w-none"
             >
               {articleLoading ? (
@@ -461,20 +521,14 @@ export default function EtlResearch() {
                   <Skeleton className="h-4 w-[92%]" />
                   <Skeleton className="h-4 w-[84%]" />
                 </div>
-              ) : articleData ? (
+              ) : articleData && selectedArticle ? (
                 <article>
                   {articleData.image && (
-                    <img
-                      src={articleData.image}
-                      alt=""
-                      className="aspect-[16/7] w-full object-cover"
-                    />
+                    <img src={articleData.image} alt="" className="aspect-[16/7] w-full object-cover" />
                   )}
                   <div className="mx-auto max-w-[760px] px-6 py-8 md:px-10 md:py-10">
                     <DialogHeader className="gap-3">
-                      <Badge variant="outline" className="w-fit">
-                        {selectedArticle?.source}
-                      </Badge>
+                      <Badge variant="outline" className="w-fit">{selectedArticle.source}</Badge>
                       <DialogTitle className="text-3xl leading-tight font-semibold tracking-tight text-[var(--text-primary)] md:text-5xl">
                         {articleData.title}
                       </DialogTitle>
@@ -484,23 +538,30 @@ export default function EtlResearch() {
                         </DialogDescription>
                       )}
                     </DialogHeader>
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleSave(selectedArticle)}
+                        disabled={saving === newsId(selectedArticle)}
+                      >
+                        {isSaved(newsId(selectedArticle)) ? <Bookmark className="fill-current" /> : <Bookmark />}
+                        {isSaved(newsId(selectedArticle)) ? "Salvo" : "Salvar"}
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleShare(selectedArticle)}>
+                        <Share2 /> Compartilhar
+                      </Button>
+                    </div>
                     <div className="mt-8 border-t border-[var(--border-color)] pt-6">
                       <div className="prose prose-sm max-w-none text-[var(--text-primary)] md:prose-base">
                         {articleData.body ? (
-                          articleData.body
-                            .split(/\n\n+/)
-                            .map((paragraph, index) => (
-                              <p
-                                key={index}
-                                className="mb-5 leading-7 text-[var(--text-secondary)]"
-                              >
-                                {paragraph}
-                              </p>
-                            ))
+                          articleData.body.split(/\n\n+/).map((paragraph, index) => (
+                            <p key={index} className="mb-5 leading-7 text-[var(--text-secondary)]">
+                              {paragraph}
+                            </p>
+                          ))
                         ) : (
-                          <p className="text-[var(--text-secondary)]">
-                            Não foi possível obter o texto completo.
-                          </p>
+                          <p className="text-[var(--text-secondary)]">Não foi possível obter o texto completo.</p>
                         )}
                       </div>
                     </div>
@@ -512,8 +573,7 @@ export default function EtlResearch() {
                           rel="noreferrer"
                           className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent-color)] hover:underline"
                         >
-                          Ler matéria completa na fonte{" "}
-                          <ExternalLink className="size-3.5" />
+                          Ler matéria completa na fonte <ExternalLink className="size-3.5" />
                         </a>
                       </div>
                     )}
@@ -522,60 +582,24 @@ export default function EtlResearch() {
               ) : null}
             </DialogContent>
           </Dialog>
+
+          <ShareNewsDialog
+            news={shareTarget}
+            link={shareLink}
+            loading={shareLoading}
+            copied={copied}
+            onOpenChange={(open) => {
+              if (!open) {
+                setShareTarget(null);
+                setShareLink("");
+              }
+            }}
+            onCopy={handleCopy}
+            onWhatsApp={handleWhatsApp}
+            onNativeShare={handleNativeShare}
+          />
         </div>
       </main>
     </PageTransition>
-  );
-}
-
-function SectionHeading({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div>
-      <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-        {title}
-      </h2>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
-    </div>
-  );
-}
-
-function FullPageLoading() {
-  return (
-    <main className="min-h-screen bg-[var(--bg-app)] px-5 py-8 md:px-10 md:py-10">
-      <div className="mx-auto max-w-[1400px] space-y-7">
-        <Skeleton className="h-28 w-full rounded-2xl" />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-          <div className="grid gap-3 md:grid-cols-2">
-            {[1, 2, 3, 4].map((item) => (
-              <Skeleton key={item} className="h-52 rounded-2xl" />
-            ))}
-          </div>
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((item) => (
-              <Skeleton key={item} className="h-24 rounded-xl" />
-            ))}
-          </div>
-        </div>
-      </div>
-    </main>
-  );
-}
-
-function LoadingCards() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {[1, 2, 3].map((item) => (
-        <div
-          key={item}
-          className="h-48 animate-pulse rounded-xl border border-[var(--border-color)] bg-[var(--card-bg)]"
-        />
-      ))}
-    </div>
   );
 }

@@ -13,10 +13,29 @@ API Express usada pelo frontend para pesquisa na web e enriquecimento de relató
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | GET | `/health` | Health check |
+| GET | `/api/news` | Notícias paginadas com filtros |
+| GET | `/api/tenders` | Licitações paginadas com filtros |
+| GET | `/api/article` | Extração do conteúdo de uma notícia |
+| POST | `/api/extract` | Extração de notícias por consulta/fonte |
 | POST | `/api/research` | Endpoint canônico de pesquisa/enriquecimento |
 | POST | `/api/claude` | Alias legado mantido para compatibilidade |
 
-Body:
+Parâmetros de `/api/news`: `q`, `page`, `pageSize`, `source`, `category`, `sort` (`relevance` ou `recent`) e `minRelevance`.
+
+Parâmetros de `/api/tenders`: `q`, `page`, `pageSize`, `state` e `minRelevance`.
+
+As respostas incluem `items`, `total`, `pagination` e `source_status`.
+
+Body de `/api/extract`:
+
+```json
+{
+  "query": "medidores inteligentes",
+  "source": ""
+}
+```
+
+Body de `/api/research`:
 
 ```json
 {
