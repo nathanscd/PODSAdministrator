@@ -33,6 +33,7 @@ import type { Instance } from 'tippy.js';
 import { Globe, Lock, ChevronLeft, Share2, History, MoreVertical } from "lucide-react";
 import { useTitle } from "../hooks/useTitle";
 import { motion, AnimatePresence } from "framer-motion";
+import { Button } from "@/components/ui/button";
 
 interface FontSizeOptions { types: string[]; }
 interface CustomCommandsOptions { suggestion: Omit<SuggestionOptions, 'editor'>; }
@@ -295,25 +296,24 @@ export default function WorkspacePage() {
               <div className="h-8 w-px bg-white/10 mx-2" />
 
               {auth.currentUser?.uid === page.ownerId && (
-                <button 
+                <Button
                   onClick={() => updatePage(pageId!, { isPublic: !page.isPublic })}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] tracking-[0.2em]  transition-all cursor-pointer uppercase ${
-                    page.isPublic ? "bg-green-500/10 border-green-500/20 text-green-400" : "bg-white/0  text-white/40 hover:text-white hover:bg-white/10"
-                  }`}
+                  variant={page.isPublic ? "greenlight" : "secondary"}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] uppercase transition-all cursor-pointer"
                 >
                   {page.isPublic ? <Globe size={12} /> : <Lock size={12} />}
                   {page.isPublic ? "Public Access" : "Private Node"}
-                </button>
+                </Button>
               )}
 
-              <div className="flex items-center gap-2">
-                <button className="p-2.5 hover:bg-white/10 rounded-xl text-white/60 hover:text-white transition-all cursor-pointer">
+              <div className="flex items-center gap-5">
+                <button className="rounded-xl text-[var(--text-primary)]/60 transition-all cursor-pointer">
                     <Share2 size={16} />
                 </button>
-                <button className="p-2.5 hover:bg-white/10 rounded-xl text-white/60 hover:text-white transition-all cursor-pointer">
+                <button className="rounded-xl text-[var(--text-primary)]/60 transition-all cursor-pointer">
                     <History size={16} />
                 </button>
-                <button className="p-2.5 hover:bg-white/10 rounded-xl text-white/60 hover:text-white transition-all cursor-pointer">
+                <button className="text-[var(--text-primary)]/60 transition-all cursor-pointer">
                     <MoreVertical size={16} />
                 </button>
               </div>

@@ -236,10 +236,10 @@ export default function DocumentsPage() {
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") navigate(editorPath(page));
                     }}
-                    className="group relative flex min-h-[220px] cursor-pointer flex-col overflow-hidden rounded-[28px] border border-white/60 bg-card/80 p-6 shadow-[0_18px_60px_-30px_rgba(15,23,42,0.55)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-[var(--primary)]/30 hover:shadow-[0_28px_70px_-28px_rgba(15,23,42,0.65)] dark:border-white/10"
+                    className="group relative flex min-h-[220px] cursor-pointer flex-col overflow-hidden rounded-md border border-black/60 bg-card/80 p-6 backdrop-blur-xl transition-all duration-300 hover:hover:border-[var(--primary)]/30 hover:shadow-[0_28px_70px_-28px_rgba(15,23,42,0.20)] dark:border-white/10"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--primary)]/20 to-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-inset ring-white/40">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-md bg-gradient-to-br from-[var(--primary)]/20 to-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-inset ring-white/40">
                         <Icon className="h-5 w-5" />
                       </span>
                       <button

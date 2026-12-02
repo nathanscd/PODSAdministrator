@@ -1,6 +1,9 @@
-import React from 'react';
-import { Edit2, Clock, Trash2 } from 'lucide-react';
-import { Asset, Reservation } from '../../types';
+import React from "react";
+import { Clock3, Edit2, MapPin, Trash2, Cpu, CalendarDays } from "lucide-react";
+import { Asset, Reservation } from "../../types";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 
 interface AssetCardProps {
   asset: Asset;
@@ -19,181 +22,142 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   onDelete,
   onApproveReservation,
 }) => {
-  const isReserved = reservation !== undefined && reservation.status === 'pending';
+  const isPending = reservation?.status === "pending";
+  const isApproved = reservation?.status === "approved";
 
   return (
-    <div
-      className="rounded-2xl p-6 transition-shadow"
-      style={{
-        background: 'var(--color-card-bg)',
-        border: '1px solid var(--color-border-color)',
-        boxShadow: 'var(--shadow-sm)',
-      }}
-    >
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Número de Série
-          </p>
-          <p className="font-mono font-bold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.numeroSerie}
-          </p>
+    <Card className="border-[var(--border-color)]/70 bg-[var(--card-bg)] shadow-[var(--shadow-subtle)] transition-all hover:border-[var(--accent-color)]/50">
+      <CardHeader className="flex flex-row items-start justify-between gap-4 border-b border-[var(--border-color)]/60 pb-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
+            <Cpu className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <CardTitle className="truncate text-[var(--text-primary)]">
+              {asset.modelo}
+            </CardTitle>
+            <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+              {asset.numeroSerie}
+            </p>
+          </div>
         </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Modelo
-          </p>
-          <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.modelo}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Localização
-          </p>
-          <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.localizacao}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Responsável
-          </p>
-          <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.responsavel}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 pb-6 border-b border-slate-200">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Sistema Vinculado
-          </p>
-          <p className="text-slate-900 font-semibold text-sm">
-            {asset.sistemaVinculado}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-1">
-            Comunicação
-          </p>
-          <span
-            className="inline-block px-3 py-1 rounded-full text-xs font-bold"
-            style={{ background: 'var(--color-info)', color: 'white' }}
-          >
-            {asset.tipoComunicacao}
-          </span>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Projeto
-          </p>
-          <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.projeto}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Utility
-          </p>
-          <span
-            className="inline-block px-3 py-1 rounded-full text-xs font-bold"
-            style={{ background: 'var(--color-accent)', color: 'white' }}
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <Badge variant="outline">{asset.tipoComunicacao}</Badge>
+          <Badge
+            variant="outline"
+            className="border-[var(--accent-color)]/30 text-[var(--accent-color)]"
           >
             {asset.utility}
-          </span>
+          </Badge>
         </div>
-      </div>
+      </CardHeader>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-            Período de Uso
-          </p>
-          <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            {asset.periodoUsoInicial} até {asset.periodoUsoFinal}
-          </p>
+      <CardContent className="space-y-5 pt-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <InfoItem
+            label="Localização"
+            value={asset.localizacao}
+            icon={<MapPin />}
+          />
+          <InfoItem label="Responsável" value={asset.responsavel} />
+          <InfoItem label="Projeto" value={asset.projeto} />
+          <InfoItem label="Sistema" value={asset.sistemaVinculado} />
         </div>
+
         {asset.chipVinculado && (
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-neutral-600)' }}>
-              Chip Vinculado
+          <div className="rounded-lg border border-[var(--border-color)]/60 bg-[var(--bg-app)]/60 px-3.5 py-3">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Chip vinculado
             </p>
-            <p className="font-semibold text-sm" style={{ color: 'var(--color-text-primary)' }}>
+            <p className="mt-0.5 font-mono text-sm font-semibold text-[var(--text-primary)]">
               {asset.chipVinculado}
             </p>
           </div>
         )}
-      </div>
 
-      {asset.observacoes && (
-        <div
-          className="mb-6 p-4 rounded-lg"
-          style={{ background: 'var(--color-bg-app)', border: '1px solid var(--color-border-color)' }}
-        >
-          <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--color-neutral-600)' }}>
-            Observações
-          </p>
-          <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{asset.observacoes}</p>
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--border-color)]/60 px-3.5 py-3 text-sm text-[var(--text-secondary)]">
+          <CalendarDays className="h-4 w-4 text-[var(--accent-color)]" />
+          <span>{asset.periodoUsoInicial}</span>
+          <span>até</span>
+          <span>{asset.periodoUsoFinal}</span>
         </div>
-      )}
 
-      {isReserved && (
-        <div
-          className="mb-6 p-4 rounded-lg flex items-start gap-3"
-          style={{ background: 'var(--color-warning)', border: '1px solid var(--color-warning)' }}
-        >
-          <Clock size={18} className="text-yellow-600 mt-0.5 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="font-semibold text-sm" style={{ color: 'white' }}>
-              Solicitação de Reserva Pendente
-            </p>
-            <p className="text-xs mt-1" style={{ color: 'white', opacity: 0.9 }}>
-              Aguardando aprovação do responsável
-            </p>
-          </div>
-          {reservation && (
-            <button
+        {asset.observacoes && (
+          <p className="rounded-lg border border-[var(--border-color)]/60 bg-[var(--bg-app)]/40 px-3.5 py-3 text-sm text-[var(--text-secondary)]">
+            {asset.observacoes}
+          </p>
+        )}
+
+        {isPending && reservation && (
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+              <Clock3 className="h-4 w-4" />
+              <div>
+                <p className="text-sm font-semibold">
+                  Solicitação de reserva pendente
+                </p>
+                <p className="text-xs opacity-80">
+                  Solicitante: {reservation.solicitanteName}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="greenlight"
               onClick={() => onApproveReservation(reservation.id)}
-              className="px-3 py-1 text-xs font-bold rounded transition-colors flex-shrink-0"
-              style={{ background: 'var(--color-warning)', color: 'white' }}
             >
               Aprovar
-            </button>
-          )}
+            </Button>
+          </div>
+        )}
+
+        {isApproved && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+            <Clock3 className="h-4 w-4" /> Reserva aprovada
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-color)]/60 pt-4 sm:grid-cols-3">
+          <Button variant="outline" onClick={() => onEdit(asset)}>
+            <Edit2 /> Editar
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => onReserve(asset.id)}
+            disabled={isPending || isApproved}
+          >
+            <Clock3 />{" "}
+            {isPending ? "Pendente" : isApproved ? "Reservado" : "Reservar"}
+          </Button>
+          <Button variant="destructive" onClick={() => onDelete(asset.id)}>
+            <Trash2 /> Remover
+          </Button>
         </div>
-      )}
-
-      <div className="flex gap-3">
-        <button
-          onClick={() => onEdit(asset)}
-          className="flex-1 px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors text-sm font-semibold"
-          style={{ background: 'var(--color-info)', color: 'white' }}
-        >
-          <Edit2 size={16} />
-          Editar
-        </button>
-
-        <button
-          onClick={() => onReserve(asset.id)}
-          disabled={isReserved}
-          className="flex-1 px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{ background: 'var(--color-warning)', color: 'white', opacity: isReserved ? 0.5 : 1 }}
-        >
-          <Clock size={16} />
-          Reservar
-        </button>
-
-        <button
-          onClick={() => onDelete(asset.id)}
-          className="flex-1 px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors text-sm font-semibold"
-          style={{ background: 'var(--color-danger)', color: 'white' }}
-        >
-          <Trash2 size={16} />
-          Remover
-        </button>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 };
+
+function InfoItem({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+        {label}
+      </p>
+      <p
+        className="mt-1 truncate text-sm font-medium text-[var(--text-primary)]"
+        title={value}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}

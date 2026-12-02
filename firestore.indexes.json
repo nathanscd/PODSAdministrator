@@ -55,13 +55,21 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "requestedByUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
-  "fieldOverrides": [
-    {
-      "collectionGroup": "sharepointOAuthTransactions",
-      "fieldPath": "expiresAt",
-      "ttl": true
-    }
-  ]
+  "fieldOverrides": []
 }

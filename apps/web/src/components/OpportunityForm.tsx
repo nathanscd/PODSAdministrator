@@ -1,19 +1,47 @@
-'use client';
+"use client";
 
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Loader2, Briefcase, Trash2, AlertTriangle, Save } from 'lucide-react';
-import { Opportunity } from '../types';
-import { useAuth } from '../contexts/AuthContext';
-import { useOptions } from '../hooks/useOptions';
-import { useOpportunityForm } from '../hooks/useOpportunityForm';
-import { useState } from 'react';
+import { useState } from "react";
+import {
+  AlertTriangle,
+  BriefcaseBusiness,
+  Loader2,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Opportunity } from "../types";
+import { useAuth } from "../contexts/AuthContext";
+import { useOptions } from "../hooks/useOptions";
+import { useOpportunityForm } from "../hooks/useOpportunityForm";
 import { useLang } from "../contexts/LangContext";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Badge } from "./ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "./ui/drawer";
 import {
   BasicInfoSection,
   SpecsSection,
   MetricsSection,
   AdditionalInfoSection,
-} from './Opportunities/OpportunityFormSections';
+} from "./Opportunities/OpportunityFormSections";
 
 interface Props {
   opp: Opportunity;
@@ -23,110 +51,244 @@ interface Props {
   allOpportunities: Opportunity[];
 }
 
-export default function OpportunityForm({ opp, onUpdate, onClose, onDelete }: Props) {
+export default function OpportunityForm({
+  opp,
+  onUpdate,
+  onClose,
+  onDelete,
+}: Props) {
   const { t } = useLang();
   const { isAdmin } = useAuth();
   const { optionsMap, addOption, removeOption, renameOption } = useOptions();
-
-  const { formData, isSaving, hasChanges, handleChange, handleNumberChange, manualSave } = useOpportunityForm(opp, onUpdate);
-
+  const {
+    formData,
+    isSaving,
+    hasChanges,
+    handleChange,
+    handleNumberChange,
+    manualSave,
+  } = useOpportunityForm(opp, onUpdate);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const tryClose = () => (hasChanges ? setShowUnsavedModal(true) : onClose());
-  const confirmClose = () => onClose();
-  const cancelClose = () => setShowUnsavedModal(false);
+  const discardAndClose = () => {
+    setShowUnsavedModal(false);
+    onClose();
+  };
+  const saveAndClose = () => {
+    manualSave();
+    onClose();
+  };
 
-  const commonProps = { formData, handleChange, optionsMap, addOption, removeOption, renameOption, isAdmin };
+  const commonProps = {
+    formData,
+    handleChange,
+    optionsMap,
+    addOption,
+    removeOption,
+    renameOption,
+    isAdmin,
+  };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex justify-end" data-lenis-prevent>
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={tryClose}
-      />
-
-      <motion.div
-        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-        className="relative w-full max-w-4xl bg-[var(--bg-app)] h-full border-l border-[var(--border-color)] flex flex-col shadow-2xl"
+    <>
+      <Drawer
+        open
+        onOpenChange={(open) => {
+          if (!open) tryClose();
+        }}
+        swipeDirection="right"
       >
-        {/* Header Corporativo */}
-        <header className="flex justify-between items-center px-8 py-6 border-b border-[var(--border-color)] bg-[var(--card-bg)] shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="p-2 bg-[var(--border-color)]/30 rounded text-[var(--text-secondary)]">
-              <Briefcase size={18} />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">Edit Opportunity</h2>
-              <p className="text-[11px] text-[var(--text-secondary)] uppercase tracking-wider font-medium">{opp.id.slice(0, 8)}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => manualSave()}
-              disabled={!hasChanges || isSaving}
-              className="flex items-center gap-2 px-4 py-2 bg-[var(--text-primary)] text-[var(--bg-app)] text-xs font-bold rounded hover:opacity-90 disabled:opacity-50 transition-all"
-            >
-              {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              {isSaving ? "Saving..." : "Save"}
-            </button>
-            <button
-              onClick={tryClose}
-              className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              <X size={20} />
-            </button>
-          </div>
-        </header>
-
-        {/* Formulário */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-10 space-y-10">
-          <input
-            className="w-full bg-transparent border-none outline-none text-4xl font-semibold text-[var(--text-primary)] placeholder-[var(--text-secondary)]/20"
-            value={formData.description || ''}
-            placeholder="Untitled Opportunity"
-            onChange={(e) => handleChange('description', e.target.value)}
-          />
-
-          <div className="space-y-10">
-            <BasicInfoSection {...commonProps} />
-            <SpecsSection {...commonProps} />
-            <MetricsSection {...commonProps} handleNumberChange={handleNumberChange} />
-            <AdditionalInfoSection {...commonProps} />
-          </div>
-
-          <div className="pt-10 border-t border-[var(--border-color)]">
-            <button
-              onClick={() => confirm('Delete this opportunity?') && onDelete(opp.id)}
-              className="flex items-center gap-2 text-xs font-bold text-red-500 hover:text-red-400 transition-colors"
-            >
-              <Trash2 size={14} /> Delete permanently
-            </button>
-          </div>
-        </div>
-
-        {/* Modal de confirmação */}
-        <AnimatePresence>
-          {showUnsavedModal && (
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="absolute inset-0 z-[10001] flex items-center justify-center bg-[var(--bg-app)]/80 backdrop-blur-sm p-4"
-            >
-              <div className="bg-[var(--card-bg)] border border-[var(--border-color)] p-8 rounded-lg shadow-xl max-w-sm w-full">
-                <AlertTriangle className="text-amber-500 mb-4" size={32} />
-                <h3 className="text-base font-bold text-[var(--text-primary)] mb-2">Unsaved changes</h3>
-                <p className="text-sm text-[var(--text-secondary)] mb-6">You have unsaved changes. Do you want to save them before leaving?</p>
-                <div className="flex gap-3">
-                  <button onClick={() => { manualSave(); onClose(); }} className="flex-1 py-2 bg-[var(--text-primary)] text-[var(--bg-app)] text-xs font-bold rounded">Save & Leave</button>
-                  <button onClick={confirmClose} className="flex-1 py-2 bg-transparent border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold rounded">Discard</button>
+        <DrawerContent
+          className="
+            h-dvh w-[min(94vw,48rem)] max-w-3xl
+            flex flex-col gap-0 overflow-visible p-0
+            border-l border-[var(--border-color)]
+            bg-[var(--card-bg)]
+            data-[swipe-axis=x]:h-dvh
+            data-[swipe-axis=x]:w-[min(94vw,48rem)]
+            data-[swipe-axis=x]:max-w-3xl
+            data-[swipe-axis=x]:rounded-l-2xl
+            data-[swipe-axis=x]:rounded-r-none
+            shadow-[-24px_0_80px_-32px_rgba(15,23,42,0.35)]
+          "
+        >
+          <DrawerHeader className="shrink-0 border-b border-[var(--border-color)] px-5 py-4 text-left md:px-7">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-color)]/15 bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
+                  <BriefcaseBusiness className="size-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-1 flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="rounded-md border-[var(--border-color)] text-[10px] text-[var(--text-secondary)]"
+                    >
+                      Opportunity
+                    </Badge>
+                    {hasChanges && (
+                      <Badge
+                        variant="outline"
+                        className="rounded-md border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400"
+                      >
+                        Unsaved
+                      </Badge>
+                    )}
+                  </div>
+                  <DrawerTitle className="truncate text-base font-semibold tracking-tight text-[var(--text-primary)]">
+                    Edit opportunity
+                  </DrawerTitle>
+                  <DrawerDescription className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                    {opp.id}
+                  </DrawerDescription>
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
-    </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  onClick={manualSave}
+                  disabled={!hasChanges || isSaving}
+                  size="sm"
+                  className="gap-2 rounded-lg"
+                >
+                  {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                  {isSaving ? "Saving" : "Save"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={tryClose}
+                  className="size-9 rounded-lg"
+                  aria-label="Close opportunity editor"
+                >
+                  <X />
+                </Button>
+              </div>
+            </div>
+          </DrawerHeader>
+
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            data-lenis-prevent
+          >
+            <div className="mx-auto w-full max-w-[44rem] space-y-6 px-5 py-7 md:px-8 md:py-8">
+              <div className="space-y-2">
+                <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Opportunity name
+                </label>
+                <Input
+                  value={formData.description || ""}
+                  placeholder="Untitled opportunity"
+                  onChange={(event) =>
+                    handleChange("description", event.target.value)
+                  }
+                  className="h-12 border-transparent bg-transparent px-0 text-2xl font-semibold tracking-tight text-[var(--text-primary)] shadow-none outline-none placeholder:text-[var(--text-secondary)]/35 focus-visible:border-transparent focus-visible:ring-0 md:text-3xl"
+                />
+              </div>
+
+              <div className="space-y-6">
+                <BasicInfoSection {...commonProps} />
+                <SpecsSection {...commonProps} />
+                <MetricsSection
+                  {...commonProps}
+                  handleNumberChange={handleNumberChange}
+                />
+                <AdditionalInfoSection {...commonProps} />
+              </div>
+
+              <div className="border-t border-[var(--border-color)] pt-6">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowDeleteModal(true)}
+                  className="text-[var(--danger-color,#dc2626)] hover:bg-[var(--danger-color,#dc2626)]/10 hover:text-[var(--danger-color,#dc2626)]"
+                >
+                  <Trash2 /> Delete permanently
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DrawerFooter className="border-t border-[var(--border-color)] bg-[var(--card-bg)] px-5 py-3 md:px-7">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-[var(--text-secondary)]">
+                {isSaving
+                  ? "Saving changes…"
+                  : hasChanges
+                    ? "Changes waiting to be saved"
+                    : "All changes saved"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={tryClose}>
+                  Close
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={manualSave}
+                  disabled={!hasChanges || isSaving}
+                >
+                  {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                  Save
+                </Button>
+              </div>
+            </div>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      <AlertDialog open={showUnsavedModal} onOpenChange={setShowUnsavedModal}>
+        <AlertDialogContent className="bg-[var(--card-bg)]">
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <AlertTriangle className="text-amber-500" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes. Save them before leaving or discard this
+              edit.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={discardAndClose}>
+              Discard
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={saveAndClose}>
+              Save & leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+        <AlertDialogContent className="bg-[var(--card-bg)]">
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <Trash2 className="text-[var(--danger-color,#dc2626)]" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete opportunity?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. The opportunity will be permanently
+              removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setShowDeleteModal(false);
+                onDelete(opp.id);
+              }}
+            >
+              Delete permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

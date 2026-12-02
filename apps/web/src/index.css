@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./styles/untitledui.css";
 
 @theme {
   --color-background: var(--background);

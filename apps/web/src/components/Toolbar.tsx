@@ -16,6 +16,14 @@ import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 interface ToolbarProps {
   editor: Editor | null;
   setPageTheme: (theme: string) => void;
@@ -150,27 +158,48 @@ export default function Toolbar({ editor, setPageTheme, pageTheme }: ToolbarProp
 
         {/* Text Style Selectors */}
         <div className="flex items-center gap-2">
-            <SelectField 
-                icon={<CaseSensitive size={12} className="text-primary" />}
-                value={editor.getAttributes('textStyle').fontFamily || 'Inter'}
-                options={[
-                    { label: 'Inter', value: 'Inter' },
-                    { label: 'Serif', value: 'ui-serif, Georgia' },
-                    { label: 'Mono', value: 'monospace' },
-                ]}
-                onChange={(font: string) => font === 'Inter' ? editor.chain().focus().unsetFontFamily().run() : editor.chain().focus().setFontFamily(font).run()}
-            />
-            <SelectField 
-                value={editor.getAttributes('textStyle').fontSize || '16px'}
-                options={[
-                    { label: '12px', value: '12px' },
-                    { label: '14px', value: '14px' },
-                    { label: '16px', value: '16px' },
-                    { label: '24px', value: '24px' },
-                    { label: '32px', value: '32px' },
-                ]}
-                onChange={(size: string) => editor.chain().focus().setFontSize(size).run()}
-            />
+        <Select
+          value={editor.getAttributes("textStyle").fontFamily || "Inter"}
+          onValueChange={(font: string) =>
+            font === "Inter"
+              ? editor.chain().focus().unsetFontFamily().run()
+              : editor.chain().focus().setFontFamily(font).run()
+          }
+        >
+          <SelectTrigger className="w-[130px] h-8">
+            <div className="flex items-center gap-2">
+              <CaseSensitive size={12} className="text-primary" />
+              <SelectValue placeholder="Fonte" />
+            </div>
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value="Inter">Inter</SelectItem>
+            <SelectItem value="ui-serif, Georgia">Serif</SelectItem>
+            <SelectItem value="monospace">Mono</SelectItem>
+          </SelectContent>
+        </Select>
+            <Select
+              value={editor.getAttributes('textStyle').fontSize || '16px'}
+              onValueChange={(size: string) =>
+                editor.chain().focus().setFontSize(size).run()
+              }
+            >
+              <SelectTrigger className="w-[80px] h-8">
+                <SelectValue placeholder="Tamanho" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="12px">12px</SelectItem>
+                <SelectItem value="14px">14px</SelectItem>
+                <SelectItem value="16px">16px</SelectItem>
+                <SelectItem value="18px">18px</SelectItem>
+                <SelectItem value="24px">24px</SelectItem>
+                <SelectItem value="32px">32px</SelectItem>
+                <SelectItem value="56px">56px</SelectItem>
+                <SelectItem value="64px">64px</SelectItem>
+              </SelectContent>
+            </Select>
         </div>
 
         <Divider />
@@ -401,28 +430,6 @@ export default function Toolbar({ editor, setPageTheme, pageTheme }: ToolbarProp
         </div>
 
         <Divider />
-
-        {/* Theme Switcher */}
-        <div className="flex items-center gap-0.5 bg-muted/40 p-1 rounded-xl border border-border/40">
-          {[
-            { id: 'light', icon: <Sun size={13} /> },
-            { id: 'sepia', icon: <Coffee size={13} /> },
-            { id: 'dark', icon: <Moon size={13} /> },
-            { id: 'black', icon: <Terminal size={13} /> },
-          ].map((t) => (
-            <Button
-              key={t.id}
-              variant="ghost"
-              size="icon"
-              onClick={() => setPageTheme(t.id)}
-              className={`h-7 w-7 rounded-lg transition-all ${pageTheme === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              title={`Theme: ${t.id}`}
-            >
-              {t.icon}
-            </Button>
-          ))}
-        </div>
-
       </div>
     </div>
   );

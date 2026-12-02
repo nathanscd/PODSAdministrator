@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeft,
   Bell,
   Building2,
   Check,
@@ -30,7 +31,7 @@ import { SettingsModal } from "../SettingsModal";
 
 const MIN_WIDTH = 84;
 const MAX_WIDTH = 360;
-const COMPACT_WIDTH = 84;
+const COMPACT_WIDTH = 65;
 const DEFAULT_WIDTH = 272;
 const COLLAPSE_THRESHOLD = 140;
 
@@ -47,7 +48,7 @@ const searchCatalog: SearchItem[] = [
   { label: "Arquivos conectados", path: "/documents", description: "Arquivos conectados", keywords: ["files", "folders"], category: "Documentos" },
   { label: "Apresentações", path: "/apresentacoes", description: "Apresentações", keywords: ["slides"], category: "Workspace" },
   { label: "Planilhas", path: "/planilhas", description: "Planilhas", keywords: ["sheets"], category: "Workspace" },
-  { label: "Pesquisa ETL", path: "/pesquisas", description: "Pesquisa ETL", keywords: ["etl", "search"], category: "Research" },
+  { label: "Pesquisa e notícias", path: "/pesquisas", description: "Pesquisa e notícias", keywords: ["etl", "search"], category: "Research" },
   { label: "Testbooks", path: "/testbooks", description: "Testbooks", keywords: ["tests"], category: "Knowledge" },
   { label: "Templates", path: "/templates", description: "Templates", keywords: ["templates"], category: "Workspace" },
   { label: "Settings", path: "/settings", description: "Configurações", keywords: ["settings"], category: "Settings" },
@@ -89,7 +90,7 @@ function NavButton({
       className={cn(
         "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
         active
-          ? "bg-[var(--accent)]/10 text-[var(--accent)] shadow-sm ring-1 ring-[var(--accent)]/20"
+          ? "bg-[var(--accent)]/10 text-[var(--accent)] shadow-sm"
           : "text-[var(--muted-foreground)] hover:bg-[var(--accent)]/8 hover:text-[var(--foreground)]",
         collapsed && "justify-center px-0",
       )}
@@ -97,7 +98,7 @@ function NavButton({
       <Icon className={cn("h-[18px] w-[18px] shrink-0", active && "text-[var(--accent)]")} />
       {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
       {!collapsed && badge}
-      {active && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[var(--accent)]" />}
+      
     </div>
   );
 
@@ -140,7 +141,6 @@ function NotificationRow({
     >
       <button type="button" onClick={() => onOpen(item)} className="w-full text-left">
         <div className="flex items-start gap-2">
-          <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", item.read || item.origin === "system" ? "bg-transparent" : "bg-[var(--accent)]")} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-sm font-semibold text-[var(--foreground)]">{item.title}</p>
@@ -285,8 +285,8 @@ export function AppSidebar() {
       <div className="px-2 pt-3">
         <NavButton
           collapsed={isCompact}
-          icon={Bell}
-          label="Notificações"
+          icon={mode === "notifications" ? ArrowLeft : Bell}
+          label={mode === "notifications" ? "Voltar" : "Notificações"}
           active={mode === "notifications"}
           onClick={() => setMode((m) => (m === "notifications" ? "nav" : "notifications"))}
           badge={!isCompact && unreadCount > 0 ? <span className="ml-auto rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]">{unreadCount}</span> : undefined}
@@ -315,7 +315,7 @@ export function AppSidebar() {
                 </div>
               </>
             )}
-            <div className="space-y-2">
+            <div className="space-y-2" data-lenis-prevent>
               {(isCompact ? notifications : notifTab === "unread" ? unread : read).length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[var(--border)] px-3 py-8 text-center text-xs text-[var(--muted-foreground)]">{isCompact ? "Sem notificações" : "Nenhuma notificação por aqui."}</div>
               ) : (
@@ -344,9 +344,6 @@ export function AppSidebar() {
       </ScrollArea>
 
       <div className="mt-auto space-y-1 border-t border-[var(--sidebar-border)] p-2">
-        {mode === "notifications" && (
-          <NavButton collapsed={isCompact} icon={PanelLeft} label="Voltar à navegação" onClick={() => setMode("nav")} />
-        )}
         <NavButton collapsed={isCompact} icon={Settings} label="Configurações" onClick={() => setSettingsOpen(true)} />
         {!isCompact && (company || activeWorkspace) && (
           <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/40 px-3 py-2">

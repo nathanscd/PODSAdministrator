@@ -124,7 +124,7 @@ const quickLinks = [
   { label: "SIM Cards", path: "/chips", icon: CardSim },
   { label: "Testbooks", path: "/testbooks", icon: Book },
   { label: "Equipments Track", path: "/tracking-equipments", icon: Phone },
-  { label: "Pesquisa ETL", path: "/pesquisas", icon: Search },
+  { label: "Pesquisa e notícias", path: "/pesquisas", icon: Search },
 ];
 
 const statusChartConfig = {
@@ -405,6 +405,7 @@ export default function Initial() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="bg-muted p-2 rounded-md font-semibold flex justify-between items-center px-3"><h1>DATATEM API</h1> <div className="bg-green-900 animate-pulse-subtle h-2 w-2 rounded-2xl"></div></div>
+              <div className="bg-muted p-2 rounded-md font-semibold flex justify-between items-center px-3"><h1>Pesquisas e notícias API</h1> <div className="bg-green-900 animate-pulse-subtle h-2 w-2 rounded-2xl"></div></div>
             </CardContent>
           </Card>
 

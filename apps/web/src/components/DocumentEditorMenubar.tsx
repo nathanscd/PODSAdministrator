@@ -117,7 +117,7 @@ export default function DocumentEditorMenubar({
   };
 
   return (
-    <Menubar className="sticky top-0 z-[60] w-full justify-start rounded-none border-b border-x-0 border-t-0 bg-[var(--bg-app)]/95 px-3 py-1.5 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.7)] backdrop-blur-xl">
+    <Menubar className="sticky top-0 z-[60] w-full justify-start rounded-none border-b-0 border-x-0 border-t-0 bg-[var(--bg-app)]/95 px-3 py-1.5 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.7)] backdrop-blur-xl">
       <MenubarMenu>
         <MenubarTrigger>Arquivo</MenubarTrigger>
         <MenubarContent>

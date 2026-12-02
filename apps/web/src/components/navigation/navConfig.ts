@@ -49,7 +49,7 @@ export const APP_NAV_SECTIONS: AppNavSection[] = [
     items: [
       { id: "compare", to: "/comparacao", label: "Comparação de planilhas", icon: FileSpreadsheet, description: "Compare dados" },
       { id: "reports", to: "/reports", label: "Relatórios", icon: LayoutIcon, description: "Indicadores" },
-      { id: "search", to: "/pesquisas", label: "Pesquisa ETL", icon: Search, description: "Descoberta de dados" },
+      { id: "search", to: "/pesquisas", label: "Pesquisa e notícias", icon: Search, description: "Descoberta de dados" },
       { id: "documents", to: "/documents", label: "Arquivos conectados", icon: FolderOpen, description: "Arquivos externos" },
     ],
   },

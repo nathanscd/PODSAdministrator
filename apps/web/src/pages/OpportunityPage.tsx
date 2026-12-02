@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from '../components/PageTransition';
 import OpportunityForm from '../components/OpportunityForm';
-import CsvImporter from '../components/CsvImporter';
 import { useTitle } from '../hooks/useTitle';
 import { useOpportunities } from '../hooks/useOpportunities';
 import { OpportunityHeader } from '../components/Opportunities/OpportunityHeader';
@@ -87,10 +86,7 @@ export default function OpportunityPage() {
   return (
     <PageTransition>
       <div className={`flex flex-col bg-background text-foreground ${isFullScreen ? 'fixed inset-0 z-[8000] h-screen' : 'h-screen'}`}>
-        
-        <div className="fixed bottom-6 right-6 z-[100] flex gap-4">
-           <CsvImporter />
-        </div>
+      
 
         <OpportunityHeader
           search={debouncedSearch}
@@ -115,7 +111,7 @@ export default function OpportunityPage() {
                   <LayoutGrid size={16} />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[10px] text-muted-foreground tracking-wider"p>Records</span>
+                  <span className="text-[10px] text-muted-foreground tracking-wider">Records</span>
                   <span className="text-sm font-bold tracking-tight">{metrics.totalCount}</span>
                 </div>
               </CardContent>

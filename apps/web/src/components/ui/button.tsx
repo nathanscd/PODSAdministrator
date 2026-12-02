@@ -23,7 +23,7 @@ const buttonVariants = cva(
       variant: {
         default: [
           "bg-[var(--accent-color)]",
-          "text-[var(--text-primary)]",
+          "text-[var(--bg-app)]",
           "hover:brightness-95",
           "active:brightness-90",
         ].join(" "),

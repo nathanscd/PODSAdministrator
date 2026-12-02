@@ -1,4 +1,12 @@
-import { Search, Plus, Filter, Maximize2, Minimize2 } from 'lucide-react';
+import { Search, Plus, Filter, Maximize2, Minimize2 } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface OpportunityHeaderProps {
   search: string;
@@ -23,7 +31,7 @@ export const OpportunityHeader: React.FC<OpportunityHeaderProps> = ({
   filterGroup,
   setFilterGroup,
   uniqueUtilities,
-  uniqueGroups, 
+  uniqueGroups,
   createOpportunity,
   t,
   isFullScreen,
@@ -32,7 +40,6 @@ export const OpportunityHeader: React.FC<OpportunityHeaderProps> = ({
   return (
     <header className="relative z-40 pt-5 pb-10 px-6 sm:px-10 lg:px-16 shrink-0 bg-[var(--bg-app)] border-b border-[var(--border-color)]">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        
         {/* Título e Subtítulo */}
         <div className="flex flex-col gap-1">
           <h1 className="text-5xl  uppercase tracking-tighter text-[var(--text-primary)]">
@@ -45,9 +52,11 @@ export const OpportunityHeader: React.FC<OpportunityHeaderProps> = ({
 
         {/* Ações e Busca */}
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-          
           <div className="relative group w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={16} />
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+              size={16}
+            />
             <input
               placeholder={t.opp.searchPlaceholder || "Search..."}
               className="w-full h-9 pl-9 pr-4 rounded-md border border-[var(--border-color)] bg-[var(--card-bg)] outline-none focus:border-[var(--accent-color)] focus:ring-1 focus:ring-[var(--accent-color)] transition-all text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-secondary)]"
@@ -79,39 +88,61 @@ export const OpportunityHeader: React.FC<OpportunityHeaderProps> = ({
       {/* Filtros */}
       <div className="flex flex-wrap gap-4 mt-6">
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--card-bg)] hover:border-[var(--accent-color)]/50 transition-colors">
-          <Filter size={14} className="text-[var(--text-secondary)]" />
-          <select
-            className="bg-transparent border-none text-sm font-medium outline-none cursor-pointer text-[var(--text-primary)] appearance-none pr-2"
+          <Filter size={14} className="text-[var(--text-secondary)] shrink-0" />
+
+          <Select
             value={filterUtility}
-            onChange={(e) => setFilterUtility(e.target.value)}
+            onValueChange={(value) => {
+              if (value !== null) setFilterUtility(value);
+            }}
           >
-            <option value="all" className="bg-[var(--card-bg)] text-[var(--text-primary)]">
-              {t.opp.filters.allCustomers || "All Utilities"}
-            </option>
-            {uniqueUtilities?.map((u) => (
-              <option key={u} value={u} className="bg-[var(--card-bg)] text-[var(--text-primary)]">
-                {u}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="h-auto w-auto min-w-0 gap-2 border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-primary)] shadow-none focus:ring-0 focus:ring-offset-0">
+              <SelectValue
+                placeholder={t.opp.filters.allCustomers || "All Utilities"}
+              />
+            </SelectTrigger>
+
+            <SelectContent>
+              <SelectItem value="all">
+                {t.opp.filters.allCustomers || "All Utilities"}
+              </SelectItem>
+
+              {uniqueUtilities?.map((u) => (
+                <SelectItem key={u} value={u}>
+                  {u}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--card-bg)] hover:border-[var(--accent-color)]/50 transition-colors">
-          <Filter size={14} className="text-[var(--text-secondary)]" />
-          <select
-            className="bg-transparent border-none text-sm font-medium outline-none cursor-pointer text-[var(--text-primary)] appearance-none pr-2"
+          <Filter size={14} className="text-[var(--text-secondary)] shrink-0" />
+
+          <Select
             value={filterGroup}
-            onChange={(e) => setFilterGroup(e.target.value)}
+            onValueChange={(value) => {
+              if (value !== null) setFilterGroup(value);
+            }}
           >
-            <option value="all" className="bg-[var(--card-bg)] text-[var(--text-primary)]">
-              {t.opp.filters.allGroups || "All Groups"}
-            </option>
-            {uniqueGroups?.map((g) => (
-              <option key={g} value={g} className="bg-[var(--card-bg)] text-[var(--text-primary)]">
-                {g}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="h-auto w-auto min-w-0 gap-2 border-0 bg-transparent p-0 text-sm font-medium text-[var(--text-primary)] shadow-none focus:ring-0 focus:ring-offset-0">
+              <SelectValue
+                placeholder={t.opp.filters.allGroups || "All Groups"}
+              />
+            </SelectTrigger>
+
+            <SelectContent>
+              <SelectItem value="all">
+                {t.opp.filters.allGroups || "All Groups"}
+              </SelectItem>
+
+              {uniqueGroups?.map((g) => (
+                <SelectItem key={g} value={g}>
+                  {g}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </header>
