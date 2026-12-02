@@ -48,7 +48,7 @@ export interface SavedReport {
 type ServerStatus = "unknown" | "checking" | "waking" | "online" | "offline";
 
 const PROXY_URL = (
-  import.meta.env.VITE_ETL_API_URL || "http://localhost:3001"
+  import.meta.env.VITE_ETL_API_URL || "https://podsadministrator.onrender.com"
 ).replace(/\/+$/, "");
 const HEALTH_URL = `${PROXY_URL}/health`;
 const API_URL = `${PROXY_URL}/api/research`;
