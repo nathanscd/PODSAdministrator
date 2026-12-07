@@ -1,119 +1,123 @@
 ﻿import React from 'react';
-import { Link } from 'react-router-dom';
-import { BarChart3, Camera, ChevronLeft, FileDown, History, Loader2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
-import { MonthlySnapshot } from '../../types';
+import { FileDown, Printer, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface ReportControlsProps {
-  viewMode: 'report' | 'overview';
-  setViewMode: (mode: 'report' | 'overview') => void;
-  selectedSnapshotId: string;
-  setSelectedSnapshotId: (id: string) => void;
-  snapshots: MonthlySnapshot[];
-  zoomLevel: number;
-  handleZoomIn: () => void;
-  handleZoomOut: () => void;
-  handleResetZoom: () => void;
-  handleCreateSnapshot: () => void;
-  handleExportPDF: () => void;
-  isExporting: boolean;
+  filterOptions: Record<string, { label: string; value: string }[]>;
+  activeFilters: Record<string, string>;
+  onFilterChange: (key: string, value: string) => void;
+  onFilterReset: () => void;
+  onExportPDF?: () => void;
+  isExporting?: boolean;
 }
 
+const FILTER_LABELS: Record<string, string> = {
+  product: 'Produto',
+  ecosystem: 'Ecossistema',
+  utility: 'Utilidade',
+  country: 'País',
+  kam: 'KAM',
+  technicalSalesGroup: 'Equipe Técnica',
+};
+
 export const ReportControls: React.FC<ReportControlsProps> = ({
-  viewMode,
-  setViewMode,
-  selectedSnapshotId,
-  setSelectedSnapshotId,
-  snapshots,
-  zoomLevel,
-  handleZoomIn,
-  handleZoomOut,
-  handleResetZoom,
-  handleCreateSnapshot,
-  handleExportPDF,
-  isExporting,
+  filterOptions,
+  activeFilters,
+  onFilterChange,
+  onFilterReset,
+  onExportPDF,
+  isExporting = false,
 }) => {
+  const activeFilterEntries = Object.entries(activeFilters).filter(([, v]) => v !== 'all');
+
+  const filterKeys = ['product', 'ecosystem', 'utility', 'country', 'kam', 'technicalSalesGroup'];
+
   return (
     <Card className="border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-subtle)]">
-      <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="min-w-[240px]">
-            <p className="mb-1 text-xs font-medium text-[var(--muted-foreground)]">Período / Snapshot</p>
-            <Select value={selectedSnapshotId} onValueChange={setSelectedSnapshotId}>
-              <SelectTrigger className="w-full bg-[var(--background)]">
-                <SelectValue placeholder="Selecionar período" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="live">Dados atuais</SelectItem>
-                {snapshots.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    Snapshot {String(s.month).padStart(2, '0')}/{s.year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--muted)]/30 p-1">
-            <Button
-              variant={viewMode === 'overview' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('overview')}
-              className={viewMode !== 'overview' ? 'text-[var(--muted-foreground)]' : ''}
-            >
-              <BarChart3 data-icon="inline-start" />
-              Visão geral
-            </Button>
-            <Button
-              variant={viewMode === 'report' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('report')}
-              className={viewMode !== 'report' ? 'text-[var(--muted-foreground)]' : ''}
-            >
-              <History data-icon="inline-start" />
-              Documento
-            </Button>
-          </div>
+      <CardContent className="p-4">
+        {/* Filter Selects */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-4">
+          {filterKeys.map((key) => {
+            const options = filterOptions[key] || [];
+            const value = activeFilters[key] || 'all';
+            const label = FILTER_LABELS[key];
+            return (
+              <Select
+                key={key}
+                value={value}
+                onValueChange={(v) => onFilterChange(key, v ?? '')}
+              >
+                <SelectTrigger className="w-full bg-[var(--background)]">
+                  <SelectValue placeholder={label} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  {options.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {viewMode === 'report' && (
-            <div className="mr-1 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--background)] p-1">
-              <Button variant="ghost" size="icon-sm" onClick={handleZoomOut} aria-label="Diminuir zoom">
-                <ZoomOut />
-              </Button>
-              <span className="min-w-14 text-center text-xs font-medium tabular-nums text-[var(--muted-foreground)]">
-                {Math.round(zoomLevel * 100)}%
+        {/* Active filter chips */}
+        {activeFilterEntries.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)] mb-1">
+              Filtros ativos
+            </p>
+            {activeFilterEntries.map(([key, value]) => (
+              <span
+                key={key}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--muted)]/20 text-[10px] border border-[var(--border)]/30"
+              >
+                <span className="font-semibold text-[var(--muted-foreground)]">{FILTER_LABELS[key]}</span>:{" "}
+                <span className="text-[var(--foreground)]">{value}</span>
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onFilterChange(key, 'all');
+                  }}
+                  className="ml-1 p-0.5 rounded hover:bg-[var(--muted)]/30 text-[var(--muted-foreground)]"
+                >
+                  ×
+                </button>
               </span>
-              <Button variant="ghost" size="icon-sm" onClick={handleZoomIn} aria-label="Aumentar zoom">
-                <ZoomIn />
-              </Button>
-              <Button variant="ghost" size="icon-sm" onClick={handleResetZoom} aria-label="Resetar zoom">
-                <RotateCcw />
-              </Button>
-            </div>
-          )}
+            ))}
+            <button
+              onClick={onFilterReset}
+              className="ml-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
 
-          <Button variant="outline" asChild>
-            <Link to="/reports">
-              <ChevronLeft data-icon="inline-start" />
-              Reports
-            </Link>
+        {/* Print and export controls */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="default"
+            onClick={() => window.print()}
+            className="flex items-center gap-2"
+          >
+            <Printer className="size-4" /> Imprimir PDF
           </Button>
-
-          {selectedSnapshotId === 'live' && (
-            <Button variant="secondary" onClick={handleCreateSnapshot}>
-              <Camera data-icon="inline-start" />
-              Criar snapshot
+          {onExportPDF && (
+            <Button
+              variant="outline"
+              onClick={onExportPDF}
+              disabled={isExporting}
+              className="flex items-center gap-2"
+            >
+              {isExporting ? <RefreshCw className="size-4 animate-spin" /> : <FileDown className="size-4" />}
+              {isExporting ? 'Exportando...' : 'Exportar PDF'}
             </Button>
           )}
-
-          <Button onClick={handleExportPDF} disabled={isExporting}>
-            {isExporting ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <FileDown data-icon="inline-start" />}
-            {isExporting ? 'Exportando...' : 'Exportar PDF'}
-          </Button>
         </div>
       </CardContent>
     </Card>

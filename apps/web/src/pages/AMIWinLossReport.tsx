@@ -1,9 +1,11 @@
 ﻿'use client';
 
+import React from 'react';
 import { Briefcase, Activity, Trophy, XCircle, Target, ShieldCheck, TrendingUp, Loader2 } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
 import { useAMIReport } from '../hooks/useAMIReport';
 import { ReportPDF } from '../components/Report/ReportPDF';
+import { ReportControls } from '../components/Report/ReportControls';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 
@@ -30,6 +32,26 @@ export default function AMIWinLossReport() {
     isWin,
     t,
   } = report;
+
+  // Build filter options (distinct values per dimension from 2026 data)
+  const filterOptions = React.useMemo(() => {
+    const distinct = (key: string) => {
+      const values = new Set<string>();
+      filtered2026.forEach((o) => {
+        const v = String((o as any)[key] || '').trim();
+        if (v) values.add(v);
+      });
+      return Array.from(values).sort().map((v) => ({ label: v, value: v }));
+    };
+    return {
+      product: distinct('product'),
+      ecosystem: distinct('ecosystem'),
+      utility: distinct('utility'),
+      country: distinct('country'),
+      kam: distinct('kam'),
+      technicalSalesGroup: distinct('technicalSalesGroup'),
+    };
+  }, [filtered2026]);
 
   if (loading) {
     return (
@@ -150,6 +172,13 @@ export default function AMIWinLossReport() {
             </button>
           </div>
         </div>
+
+        <ReportControls
+          filterOptions={filterOptions}
+          activeFilters={filterState}
+          onFilterChange={setFilter}
+          onFilterReset={resetFilters}
+        />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-7">
           {metricCards.map((item) => {
