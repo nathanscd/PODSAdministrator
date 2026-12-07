@@ -23,7 +23,7 @@ const searchCatalog: SearchItem[] = [
   { label: 'Task Tracker', path: '/task-tracker', description: 'Monitor active tracking workflows and progress', keywords: ['tracker', 'tracking', 'progress', 'workflow'], category: 'Tracking' },
   { label: 'Opportunities', path: '/opportunities', description: 'Explore opportunities, leads, and prospects', keywords: ['leads', 'prospects', 'sales', 'opportunity'], category: 'Sales' },
   { label: 'Reports', path: '/reports', description: 'Review reports and business insights', keywords: ['analytics', 'reporting', 'data', 'insights'], category: 'Reports' },
-  { label: 'AMI Win Loss Report', path: '/AMIWinLossReport', description: 'Analyze win and loss performance', keywords: ['ami', 'win loss', 'performance'], category: 'Reports' },
+  { label: 'Relatorio Anual 2026', path: '/AMIWinLossReport', description: 'Relatório anual com foco no desempenho de 2026 e comparativo com 2025', keywords: ['relatorio', 'anual', '2026', 'desempenho', 'opportunities'], category: 'Reports' },
   { label: 'Workspace', path: '/workspace', description: 'Open workspace boards and tools', keywords: ['board', 'kanban', 'projects', 'workspace'], category: 'Workspace' },
   { label: 'Documentos', path: '/documentos', description: 'Crie e organize documentos, planilhas e apresentações', keywords: ['documentos', 'pages', 'pastas', 'arquivos'], category: 'Documentos' },
   { label: 'Arquivos conectados', path: '/documents', description: 'Navegue pelos arquivos conectados', keywords: ['arquivos', 'files', 'folders', 'pastas', 'sharepoint'], category: 'Documentos' },

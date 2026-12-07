@@ -38,9 +38,9 @@ const Reports = () => {
                     <FileBarChart className="size-6" />
                   </div>
                   <div className="space-y-1">
-                    <CardTitle className="text-xl tracking-tight">AMI Win/Loss Report</CardTitle>
+                    <CardTitle className="text-xl tracking-tight">Relatorio Anual 2026</CardTitle>
                     <CardDescription>
-                      Visão executiva do pipeline, ganhos, perdas e distribuição por grupo, ecossistema e utilidade.
+                      Relatório anual com foco no desempenho de 2026 e comparativo final com 2025.
                     </CardDescription>
                   </div>
                 </CardHeader>

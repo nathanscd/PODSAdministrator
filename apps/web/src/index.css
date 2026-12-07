@@ -264,6 +264,11 @@ a:hover {
   color: var(--foreground);
 }
 
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
   body { background: #fff !important; }
   .report-force-light { box-shadow: none !important; }

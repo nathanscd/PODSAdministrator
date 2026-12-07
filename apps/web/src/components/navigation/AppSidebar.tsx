@@ -42,7 +42,7 @@ const searchCatalog: SearchItem[] = [
   { label: "Task Tracker", path: "/task-tracker", description: "Acompanhamento de tarefas", keywords: ["tracker"], category: "Tracking" },
   { label: "Opportunities", path: "/opportunities", description: "Oportunidades", keywords: ["sales", "pipeline"], category: "Sales" },
   { label: "Reports", path: "/reports", description: "Relatórios", keywords: ["report"], category: "Reports" },
-  { label: "AMI Win Loss Report", path: "/AMIWinLossReport", description: "Win/Loss", keywords: ["ami"], category: "Reports" },
+  { label: "Relatorio Anual 2026", path: "/AMIWinLossReport", description: "Relatório anual 2026 com comparativo 2025", keywords: ["relatorio", "anual"], category: "Reports" },
   { label: "Workspace", path: "/workspace", description: "Workspace", keywords: ["workspace"], category: "Workspace" },
   { label: "Documentos", path: "/documentos", description: "Documentos e páginas", keywords: ["pages", "docs"], category: "Documentos" },
   { label: "Arquivos conectados", path: "/documents", description: "Arquivos conectados", keywords: ["files", "folders"], category: "Documentos" },
