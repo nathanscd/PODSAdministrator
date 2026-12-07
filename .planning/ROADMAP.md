@@ -2,7 +2,7 @@
 
 ## Overview
 
-Roadmap do milestone **v2.0 — Integração Nativa Microsoft SharePoint**. A numeração continua a do milestone v1.0 (encerrado na Phase 12): este milestone compreende as **Phases 13 a 18**. O objetivo é tornar o SharePoint o repositório oficial de documentos dentro do Atlas, com autoria delegada preservada e nenhuma perda de alterações durante indisponibilidade.
+Roadmap do milestone **v2.0 — Integração Nativa Microsoft SharePoint**. A numeração continua a do milestone v1.0 (encerrado na Phase 12): este milestone compreende as **Phases 13 a 19**. O objetivo é tornar o SharePoint o repositório oficial de documentos dentro do Atlas, com autoria delegada preservada e nenhuma perda de alterações durante indisponibilidade.
 
 A ordem de construção segue o backbone da pesquisa (`research/SUMMARY.md`): fundação de segurança → OAuth e cofre de tokens → abstração e leitura delegada → staging R2 e fila durável → status honesto e conflitos → testes, mocks e deploy. Os **55 requisitos v1** deste milestone são mapeados, cada um, para exatamente uma fase.
 
@@ -18,6 +18,7 @@ A ordem de construção segue o backbone da pesquisa (`research/SUMMARY.md`): fu
 - [ ] **Phase 16: Staging R2 e Fila Durável de Sincronização** — Upload em streaming para R2, máquina de estados, lease transacional, retry/backoff, idempotência, worker delegado, quota, limpeza e lista unificada.
 - [ ] **Phase 17: Status Honesto, Conflitos e Auditoria** — Status por item confiável, contagem da fila com retry manual, detecção e resolução de conflito por ETag e auditoria append-only.
 - [ ] **Phase 18: Testes, Mocks, Documentação e Deploy** — Suíte completa com mocks de Graph e R2, `.env.example`, documentação técnica e deploy multi-codebase validado em clone limpo.
+- [ ] **Phase 19: Implementação de relatório anual dinâmico** — Relatório executivo dinâmico e visualmente profissional com foco no desempenho de 2026 e comparação com 2025, integrado à arquitetura existente do PODS Administrator.
 
 ---
 
@@ -161,6 +162,35 @@ Plans:
 **Plans**: TBD
 **Riscos / Research**: Requer **`--research-phase`** para fixar a versão mínima estável do `firebase-tools` no ambiente (≥ 15.16.0 — regressão multi-codebase em 15.15.0). O repositório tem working tree sujo e docs que se dizem "ready for production" sem lastro: tratar como histórico e validar tudo contra o código.
 
+### Phase 19: Implementação de relatório anual dinâmico
+
+**Goal**: Implementar um relatório executivo, dinâmico e visualmente profissional com foco no desempenho de 2026 e uma comparação com 2025 ao final do documento. O relatório deve apresentar: (1) principais indicadores de 2026 (total de oportunidades, em andamento, ganhas, perdidas, pipeline comercial, taxa de conversão, taxa de homologação, progresso médio); (2) análise do pipeline por estágio comercial, situação das oportunidades e evolução mensal; (3) análise do portfólio por produto, ecossistema, utilidade, distribuição geográfica e concorrentes; (4) análise técnica e homologações (status de homologação, homologação por produto); (5) análise de risco e acompanhamento (tempo desde última discussão, distribuição por prioridade, oportunidades que merecem atenção); (6) comparativo final 2025 x 2026 com tabela comparativa de indicadores e variações. O relatório deve abrir por padrão em 2026, seguir estrutura A4 retrato, utilizar componentes existentes (shadcn/ui e Untitled UI), respeitar autenticação/autorização atuais, e suportar filtros por produto, ecossistema, utilidade, país, KAM e equipe técnica.
+**Depends on**: Todas as anteriores (13, 14, 15, 16, 17, 18)
+**Requirements**: REL-01 a REL-10
+**Success Criteria** (o que deve ser TRUE):
+
+  1. Relatório abre por padrão no ano 2026 sem misturar dados de 2025 na primeira seção.
+  2. Indicadores principais de 2026 apresentados em cards (total, andamento, ganhas, perdidas, conversão, homologação, progresso médio).
+  3. Gráficos de pipeline por estágio comercial, situação e evolução mensal renderizados com dados reais.
+  4. Análise de portfólio por produto, ecossistema, utilidade, geografia e concorrentes.
+  5. Análise técnica de homologação com gráficos de status e por produto.
+  6. Tabela de oportunidades que merecem atenção baseada em lastCustomerDiscussion, priority, progress.
+  7. Seção comparativa 2025 x 2026 com tabela de variações absolutas e percentuais (pontos percentuais para taxas).
+  8. Formato A4 retrato com @page CSS para impressão PDF via navegador.
+  9. Filtros funcionais por produto, ecossistema, utilidade, país, KAM e equipe técnica refletidos em indicadores e gráficos.
+  10. Tratamento para loading, skeleton, falha, ausência de oportunidades, campos nulos, divisão por zero.
+
+**Plans**: 8 waves / 18 tasks (see .planning/phases/19-implementacao-de-relatorio-anual-dinamico/19-01 through 19-08-PLAN.md)
+
+**Wave 1**: Test framework (vitest) + unit tests for year partition, Win/Loss/Open classification, six filters
+**Wave 2** *(blocked on Wave 1 completion)*: Core data layer — useAMIReport.ts refactor (yearStart==ano partition, 2025/2026 datasets, edge-guarded metrics, six filters, ownerId scoping)
+**Wave 3** *(blocked on Wave 2 completion)*: UI layer — AMIWinLossReport.tsx refactor (metric cards, 5-section ReportPDF integration, filters, default 2026, edge states)
+**Wave 4** *(blocked on Wave 3 completion)*: ReportPDF — 5 A4 sections, 16 recharts charts, 2 tables (attention + 2025×2026 comparison), filters strip
+**Wave 5** *(blocked on Wave 2 completion)*: ReportControls — six filter Selects, filter chips, reset button, print-to-PDF controls
+**Wave 6** *(blocked on Wave 3 completion)*: Navigation + CSS — Header/AppSidebar/Reports.tsx labels → "Relatorio Anual 2026"; @page A4 CSS rule (margin 12mm)
+**Wave 7** *(blocked on Wave 5 completion)*: ReportFilters — reusable filter component; refactor ReportControls to consume ReportFilters (deduplication)
+**Wave 8** *(blocked on Waves 4, 6, 7 completion)*: Verification — build, typecheck, tests, SCP grep audit, print-to-PDF UAT
+
 ---
 
 ## Dependencies
@@ -178,6 +208,7 @@ Plans:
 | 16 | 15, 14 |
 | 17 | 16 |
 | 18 | 13, 14, 15, 16, 17 |
+| 19 | 13, 14, 15, 16, 17, 18 |
 
 ---
 
@@ -205,7 +236,7 @@ Mapeamento de todos os **55 requisitos v1** — cada um em exatamente uma fase:
 
 ## Progress
 
-**Ordem de execução:** 13 → 14 → 15 → 16 → 17 → 18
+**Ordem de execução:** 13 → 14 → 15 → 16 → 17 → 18 → 19
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -215,6 +246,7 @@ Mapeamento de todos os **55 requisitos v1** — cada um em exatamente uma fase:
 | 16. Staging R2 e Fila Durável de Sincronização | 0/TBD | Not started | - |
 | 17. Status Honesto, Conflitos e Auditoria | 0/TBD | Not started | - |
 | 18. Testes, Mocks, Documentação e Deploy | 0/TBD | Not started | - |
+| 19. Implementação de relatório anual dinâmico | 0/TBD | Not started | - |
 
 ---
 
