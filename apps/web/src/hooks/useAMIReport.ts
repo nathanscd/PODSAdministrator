@@ -334,7 +334,7 @@ export const useAMIReport = () => {
   }, [active2026]);
 
   // Filter setters
-  const setFilter = (key: keyof typeof filterState, value: string) => {
+  const setFilter = (key: string, value: string) => {
     setFilterState((prev) => ({ ...prev, [key]: value }));
   };
 
