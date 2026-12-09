@@ -13,6 +13,7 @@ import {
 import { db } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import type { ReportData } from "../types";
+import { ETL_API_URL } from "../utils/etlApi";
 
 export interface NewsItem {
   id: string;
@@ -61,9 +62,7 @@ type ParsedReport = {
   sources?: string[];
 };
 
-const PROXY_URL = (
-  import.meta.env.VITE_ETL_API_URL || "https://podsadministrator.onrender.com"
-).replace(/\/+$/, "");
+const PROXY_URL = ETL_API_URL;
 const HEALTH_URL = `${PROXY_URL}/health`;
 const API_URL = `${PROXY_URL}/api/research`;
 const LEGACY_API_URL = `${PROXY_URL}/api/claude`;

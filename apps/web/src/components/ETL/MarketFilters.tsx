@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { Info, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Badge } from "../ui/badge";
@@ -19,9 +19,6 @@ interface MarketFiltersProps {
   newsTotal: number;
   tendersTotal: number;
 }
-
-const fromSelect = (value: string) => value === "all" ? "" : value;
-const toSelect = (value: string) => value || "all";
 
 const SOURCES = ["ANEEL", "MME", "ONS", "CCEE", "EPE", "CanalEnergia", "MegaWhat"];
 const CATEGORIES = [
@@ -58,32 +55,37 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
   }, [query, filters.query, updateFilter]);
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)] p-4 md:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="size-4 text-[var(--accent-color)]" />
-          <span className="text-sm font-semibold text-[var(--text-primary)]">Filtros avançados</span>
-          <Badge variant="outline">{newsTotal + tendersTotal} resultados</Badge>
+    <div className="space-y-4 rounded-3xl border border-[var(--border-color)] bg-[var(--card-bg)] p-5 shadow-[0_20px_50px_-30px_rgba(15,23,42,0.15)] md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-color)] pb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-8 items-center justify-center rounded-xl bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
+            <SlidersHorizontal className="size-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Filtros avançados</h3>
+            <p className="text-xs text-[var(--text-secondary)]">Refine notícias e licitações em tempo real</p>
+          </div>
+          <Badge variant="outline" className="ml-2">{newsTotal + tendersTotal} resultados</Badge>
         </div>
-        <Button variant="ghost" size="sm" onClick={resetFilters}>
-          <RotateCcw /> Limpar filtros
+        <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs">
+          <RotateCcw className="size-3.5" /> Limpar filtros
         </Button>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(160px,.5fr)_minmax(160px,.5fr)]">
+      <div className="grid gap-3.5 lg:grid-cols-[mingraph(0,1.5fr)_minmax(180px,1fr)_minmax(160px,1fr)]">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+          <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-secondary)]" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar tema, empresa, órgão ou palavra-chave"
-            className="h-10 pl-9"
+            placeholder="Buscar tema, empresa, órgão ou palavra-chave..."
+            className="h-11 rounded-xl pl-10 text-sm"
           />
         </div>
 
-        <Select value={filters.sort} onValueChange={(value) => updateFilter("sort", value as FeedFilters["sort"])}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Ordenar" />
+        <Select value={filters.sort} onValueChange={(value) => updateFilter("sort", (value || "relevance") as FeedFilters["sort"])}>
+          <SelectTrigger className="h-11 w-full rounded-xl">
+            <SelectValue placeholder="Ordenar por" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="relevance">Mais relevantes</SelectItem>
@@ -92,11 +94,11 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
         </Select>
 
         <Select
-          value={String(filters.minRelevance)}
+          value={String(filters.minRelevance || "0")}
           onValueChange={(value) => updateFilter("minRelevance", Number(value ?? 0))}
         >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Relevância" />
+          <SelectTrigger className="h-11 w-full rounded-xl">
+            <SelectValue placeholder="Relevância mínima" />
           </SelectTrigger>
           <SelectContent>
             {RELEVANCE_LEVELS.map((level) => (
@@ -108,10 +110,10 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
         </Select>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3.5 md:grid-cols-3">
         <FilterField label="Fonte das notícias">
-          <Select value={toSelect(filters.source)} onValueChange={(value) => updateFilter("source", fromSelect(String(value ?? "all")))}>
-            <SelectTrigger className="w-full">
+          <Select value={filters.source || "all"} onValueChange={(value) => updateFilter("source", !value || value === "all" ? "" : value)}>
+            <SelectTrigger className="h-10 w-full rounded-xl">
               <SelectValue placeholder="Todas as fontes" />
             </SelectTrigger>
             <SelectContent>
@@ -123,9 +125,9 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
           </Select>
         </FilterField>
 
-        <FilterField label="Categoria">
-          <Select value={toSelect(filters.category)} onValueChange={(value) => updateFilter("category", fromSelect(String(value ?? "all")))}>
-            <SelectTrigger className="w-full">
+        <FilterField label="Categoria da notícia">
+          <Select value={filters.category || "all"} onValueChange={(value) => updateFilter("category", !value || value === "all" ? "" : value)}>
+            <SelectTrigger className="h-10 w-full rounded-xl">
               <SelectValue placeholder="Todas as categorias" />
             </SelectTrigger>
             <SelectContent>
@@ -138,8 +140,8 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
         </FilterField>
 
         <FilterField label="UF das licitações">
-          <Select value={toSelect(filters.state)} onValueChange={(value) => updateFilter("state", fromSelect(String(value ?? "all")))}>
-            <SelectTrigger className="w-full">
+          <Select value={filters.state || "all"} onValueChange={(value) => updateFilter("state", !value || value === "all" ? "" : value)}>
+            <SelectTrigger className="h-10 w-full rounded-xl">
               <SelectValue placeholder="Todas as UFs" />
             </SelectTrigger>
             <SelectContent>
@@ -152,9 +154,13 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
         </FilterField>
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-color)]/15 bg-[var(--accent-color)]/5 px-3 py-2 text-xs text-[var(--text-secondary)]">
-        <BadgeCheck className="size-4 shrink-0 text-[var(--accent-color)]" />
-        As licitações são filtradas automaticamente para o portfólio da Eletra Energy Solutions.
+      <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)]/50 px-4 py-3 text-xs text-[var(--text-secondary)]">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-color)]/10 text-[var(--accent-color)]">
+          <Info className="size-4" />
+        </div>
+        <p>
+          As licitações públicas são filtradas e classificadas automaticamente para o portfólio de medidores e sistemas AMI/AMR da <strong className="font-semibold text-[var(--text-primary)]">Eletra Energy Solutions</strong>.
+        </p>
       </div>
     </div>
   );
@@ -163,7 +169,7 @@ export function MarketFilters({ filters, updateFilter, resetFilters, newsTotal, 
 function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-secondary)]">
+      <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
         {label}
       </span>
       {children}

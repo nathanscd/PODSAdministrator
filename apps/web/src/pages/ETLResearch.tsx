@@ -32,6 +32,7 @@ import { TenderCard } from "../components/ETL/TenderCard";
 import { MarketFilters } from "../components/ETL/MarketFilters";
 import { PaginationControls } from "../components/ETL/PaginationControls";
 import { ShareNewsDialog } from "../components/ETL/ShareNewsDialog";
+import { ETL_API_URL } from "../utils/etlApi";
 import { PageHero } from "../components/ui/page-hero";
 import {
   Card,
@@ -144,10 +145,7 @@ export default function EtlResearch() {
     setArticleData(null);
     try {
       const response = await fetch(
-        `${(
-          import.meta.env.VITE_ETL_API_URL ||
-          "https://podsadministrator.onrender.com"
-        ).replace(/\/+$/, "")}/api/article?url=${encodeURIComponent(item.url)}`,
+        `${ETL_API_URL}/api/article?url=${encodeURIComponent(item.url)}`,
       );
       if (!response.ok) throw new Error("Não foi possível carregar o artigo.");
       setArticleData(await response.json());
