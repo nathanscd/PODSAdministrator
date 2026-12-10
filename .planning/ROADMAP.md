@@ -258,10 +258,20 @@ Mapeamento de todos os **55 requisitos v1** — cada um em exatamente uma fase:
 **Plans:** 4 plans
 
 Plans:
+**Wave 1**
 
 - [ ] 20-01-PLAN.md — Tracer: Wire AMIBIDashboard into AMIWinLossReport page as primary BI view (replace ReportPDF)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 20-02-PLAN.md — Enhance dashboard with priority distribution chart and attention table
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 20-03-PLAN.md — Filter integration and year toggle (connect ReportFilters/ReportControls to dashboard)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 20-04-PLAN.md — Testing, typecheck, lint, build verification
 
 ---

@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: )
-current_phase: 19
-current_phase_name: Implementação de Relatório Anual Dinâmico
+current_phase: 20
+current_phase_name: Refatoração completa do AMI Win/Loss Report
 status: executing
 stopped_at: Phase 19 planning complete; executing wave 1 of 8
-last_updated: "2026-11-19T17:23:22.918Z"
+last_updated: "2026-12-10T14:51:47.178Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 14 execution resumed (wave continue)
-state_head: 49a008af8095bed00607203a513005067a71df2b
+state_head: 589f0c7d923c493db75fe24225486ad443e6c2d6
 progress:
-  total_phases: 6
+  total_phases: 8
   completed_phases: 0
-  total_plans: 13
+  total_plans: 25
   completed_plans: 13
   percent: 0
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 
 ## Current Position
 
-Phase: 14 (OAuth e Ciclo de Vida da Conexão) — EXECUTING
+Phase: 20 (Refatoração completa do AMI Win/Loss Report) — READY TO EXECUTE
 Plan: 1 of ?
-Status: Executing Phase 14
+Status: Ready to execute
 Last activity: 2026-11-19 — Phase 14 execution resumed (wave continue)
 
 Progress: [░░░░░░░░░░] 0%
@@ -118,6 +118,7 @@ None yet.
 - v2.0: Roadmap substituído para 6 fases contínuas (13–18), derivadas dos 55 requisitos v1 — segurança → OAuth → leitura → R2/fila → status/conflitos → testes/deploy. Fases 10–12 do v1.0 arquivadas.
 - Phase 19 added: Implementação de relatório anual dinâmico
 - Phase 19 planned: 8 waves, 18 tasks, REL-01 through REL-10 covered; CONTEXT.md + RESEARCH.md locked; PLAN.md verified
+- Phase 20 added: Refatoração completa do AMI Win/Loss Report
 
 ## Deferred Items
 
