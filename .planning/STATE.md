@@ -6,15 +6,15 @@ current_phase: 20
 current_phase_name: Refatoração completa do AMI Win/Loss Report
 status: executing
 stopped_at: Phase 19 planning complete; executing wave 1 of 8
-last_updated: "2026-12-10T14:51:47.178Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 14 execution resumed (wave continue)
-state_head: 589f0c7d923c493db75fe24225486ad443e6c2d6
+last_updated: "2026-12-10T16:05:40.288Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 20 execution started
+state_head: 1d22c1e7078f6d4677a0fde18b290c4d887ca164
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 25
-  completed_plans: 13
+  completed_plans: 14
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** Tornar o SharePoint o repositório oficial de documentos do Atlas, com autoria delegada preservada e nenhuma perda de alterações durante indisponibilidade.
-**Current focus:** Phase 14 — OAuth e Ciclo de Vida da Conexão
+**Current focus:** Phase 20 — Refatoração completa do AMI Win/Loss Report
 
 ## Current Position
 
-Phase: 20 (Refatoração completa do AMI Win/Loss Report) — READY TO EXECUTE
-Plan: 1 of ?
-Status: Ready to execute
-Last activity: 2026-11-19 — Phase 14 execution resumed (wave continue)
+Phase: 20 (Refatoração completa do AMI Win/Loss Report) — EXECUTING
+Plan: 1 of 4
+Status: Executing Phase 20
+Last activity: 2026-12-10 — Phase 20 execution started
 
 Progress: [░░░░░░░░░░] 0%
 

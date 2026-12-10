@@ -20,6 +20,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --badge-foreground: var(--badge-foreground);
   --animate-pulse-subtle: pulse-subtle 3s ease-in-out infinite;
 
   --color-sidebar: var(--sidebar);
@@ -75,6 +76,7 @@
   --secondary-foreground: #18181b;
   --muted: #f4f4f5;
   --muted-foreground: #71717a;
+  --badge-foreground: #f6f6f6;
   --accent: #ff6a00;
   --accent-foreground: #ffffff;
   --destructive: #ef4444;
@@ -134,6 +136,7 @@
   --secondary-foreground: #f4f4f5;
   --muted: #1e1e24;
   --muted-foreground: #a1a1aa;
+  --badge-foreground: #000000;
   --accent: #ff8c38;
   --accent-foreground: #09090b;
   --destructive: #f87171;

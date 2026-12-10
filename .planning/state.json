@@ -32,12 +32,17 @@
       "number": "18",
       "name": "Testes, Mocks, Documentação e Deploy",
       "status": "pending"
+    },
+    {
+      "number": "19",
+      "name": "Implementação de relatório anual dinâmico",
+      "status": "pending"
     }
   ],
   "next": {
     "command": "/gsd:progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 14 of 6 · 0% · executing"
+    "reason": "Phase 20 of 8 · 0% · executing"
   },
-  "updated_at": "2026-11-19T12:27:52.378Z"
+  "updated_at": "2026-12-10T16:05:40.379Z"
 }
