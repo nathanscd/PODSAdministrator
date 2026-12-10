@@ -88,11 +88,13 @@ Plans:
   5. Usuário desconecta a conta (estado muda para `disconnected`, documentos já sincronizados permanecem) e, com refresh token revogado/expirado, é orientado a reconectar sem substituição automática da identidade do criador.
 
 **Plans**: 5 plans
+
 - [ ] 14-01-PLAN.md — Tracer do card Microsoft SharePoint e status real via endpoint autenticado
 - [ ] 14-02-PLAN.md — Package legitimacy gate blocking-human para `msal==1.39.0`
 - [ ] 14-03-PLAN.md — Configuração, cliente MSAL e cliente Graph isolados e testados com mocks
 - [ ] 14-04-PLAN.md — OAuth start/callback com transação atômica, validação completa e cache cifrado
 - [ ] 14-05-PLAN.md — Status `problems`, desconexão segura e UX final do card
+
 **UI hint**: yes
 **Riscos / Research**: Requer **`--research-phase`** para a config exata do app registration Azure — `redirect_uri` (`form_post`, exatamente igual ao registrado), scopes mínimos (`Files.ReadWrite`, `Sites.Read.All`, `offline_access`), comportamento de consent do tenant e revogação programática. Nenhuma credencial Microsoft real disponível neste milestone.
 
@@ -247,6 +249,20 @@ Mapeamento de todos os **55 requisitos v1** — cada um em exatamente uma fase:
 | 17. Status Honesto, Conflitos e Auditoria | 0/TBD | Not started | - |
 | 18. Testes, Mocks, Documentação e Deploy | 0/TBD | Not started | - |
 | 19. Implementação de relatório anual dinâmico | 0/TBD | Not started | - |
+
+### Phase 20: Refatoração completa do AMI Win/Loss Report
+
+**Goal:** Substituir o layout de documento A4 do Relatório de Win/Loss AMI por um dashboard interativo de BI com métricas, gráficos, estrutura dos quatro grupos e Win/Loss por grupo, mantendo o ReportPDF como fallback de impressão via navegador.
+**Requirements**: none
+**Depends on:** Phase 19
+**Plans:** 4 plans
+
+Plans:
+
+- [ ] 20-01-PLAN.md — Tracer: Wire AMIBIDashboard into AMIWinLossReport page as primary BI view (replace ReportPDF)
+- [ ] 20-02-PLAN.md — Enhance dashboard with priority distribution chart and attention table
+- [ ] 20-03-PLAN.md — Filter integration and year toggle (connect ReportFilters/ReportControls to dashboard)
+- [ ] 20-04-PLAN.md — Testing, typecheck, lint, build verification
 
 ---
 
