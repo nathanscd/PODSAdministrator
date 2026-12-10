@@ -4,7 +4,7 @@ import React from 'react';
 import { Briefcase, Activity, Trophy, XCircle, Target, ShieldCheck, TrendingUp, Loader2 } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
 import { useAMIReport } from '../hooks/useAMIReport';
-import { ReportPDF } from '../components/Report/ReportPDF';
+import { AMIBIDashboard } from '../components/Report/AMIBIDashboard';
 import { ReportControls } from '../components/Report/ReportControls';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -12,24 +12,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 export default function AMIWinLossReport() {
   const report = useAMIReport();
   const {
-    data2026,
-    data2025,
     filtered2026,
     filtered2025,
     metrics2026,
-    metrics2025,
+    selectedData,
+    teamUsers,
     loading,
     error,
     filterState,
     setFilter,
     resetFilters,
-    businessStageData,
-    ecosystemData,
-    utilitiesCountData,
-    countryData,
-    priorityData,
-    attentionTable,
     isWin,
+    isLoss,
+    isOpen,
     t,
   } = report;
 
@@ -202,23 +197,17 @@ export default function AMIWinLossReport() {
           })}
         </div>
 
-        <ReportPDF
-          data2026={data2026}
-          data2025={data2025}
-          filtered2026={filtered2026}
-          filtered2025={filtered2025}
-          metrics2026={metrics2026}
-          metrics2025={metrics2025}
+        <AMIBIDashboard
+          opportunities={selectedData}
+          teamUsers={teamUsers}
+          teamTitle="Carteira de oportunidades — visão BI"
+          isWin={isWin}
+          isLoss={isLoss}
+          isOpen={isOpen}
           filterState={filterState}
           setFilter={setFilter}
           resetFilters={resetFilters}
-          businessStageData={businessStageData}
-          ecosystemData={ecosystemData}
-          utilitiesCountData={utilitiesCountData}
-          countryData={countryData}
-          priorityData={priorityData}
-          attentionTable={attentionTable}
-          isWin={isWin}
+          filtered2025={filtered2025}
         />
       </div>
     </PageTransition>
