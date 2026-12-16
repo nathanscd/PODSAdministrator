@@ -182,7 +182,7 @@ export const useAMIReport = () => {
           opportunity.status,
         )
           ? "win"
-          : isLoss(opportunity.businessStages, opportunity.status)
+          : isLoss(opportunity.businessStages)
             ? "loss"
             : "open";
         const matchResult = result === "all" || resultValue === result;

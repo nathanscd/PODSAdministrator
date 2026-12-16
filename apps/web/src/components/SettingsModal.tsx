@@ -32,7 +32,8 @@ import {
   Box,
   Fingerprint,
   Activity,
-  LifeBuoy
+  LifeBuoy,
+  ChevronLeft // NOVO: botão de voltar no mobile
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useLang } from "../contexts/LangContext";
@@ -104,20 +105,23 @@ export const SettingsLayout = ({ children }: { children: React.ReactNode }) => (
   <div className="flex w-full h-full bg-background overflow-hidden" data-lenis-prevent>{children}</div>
 );
 
-export const SettingsSidebar = ({ children }: { children: React.ReactNode }) => (
-  <div className="w-[280px] flex-shrink-0 border-r border-border/50 bg-muted/20 flex flex-col h-full overflow-scroll">
+// MUDOU: aceita className (para esconder no mobile) e ocupa a largura toda abaixo de md
+export const SettingsSidebar = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
+  <div className={`w-full md:w-[280px] flex-shrink-0 md:border-r border-border/50 bg-muted/20 flex-col h-full overflow-scroll ${className}`}>
     {children}
   </div>
 );
 
-export const SettingsMainContent = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex-1 flex flex-col h-full overflow-scroll bg-background relative">
+// MUDOU: aceita className e min-w-0 para o conteúdo não estourar a largura
+export const SettingsMainContent = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
+  <div className={`flex-1 min-w-0 flex-col h-full overflow-scroll bg-background relative ${className}`}>
     {children}
   </div>
 );
 
+// MUDOU: escondido abaixo de md ("hidden md:block xl:flex")
 export const SettingsRightPanel = () => (
-  <div className="w-[260px] scroll flex-shrink-0 border-l border-border/50 bg-muted/10 xl:flex flex-col p-6 h-full" lenis-data-prevent>
+  <div className="hidden md:block xl:flex w-[260px] scroll flex-shrink-0 border-l border-border/50 bg-muted/10 flex-col p-6 h-full" lenis-data-prevent>
     <div className="sticky top-0 space-y-6 scroll">
       <div className="space-y-2 scroll">
         <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -132,7 +136,7 @@ export const SettingsRightPanel = () => (
         </h4>
         <div className="flex flex-col gap-2">
           <a href="/testbooks" className="text-xs text-foreground hover:text-primary transition-colors cursor-pointer">
-            Documentação do aplicativo
+            Documentação técnica
           </a>
           <a className="text-xs text-foreground hover:text-primary transition-colors cursor-pointer">
             Política de Privacidade
@@ -170,6 +174,7 @@ export const ControlledByOrganization = ({ scope }: { scope: "organization" | "w
   </div>
 );
 
+// MUDOU: nova prop stackOnMobile (empilha o controle abaixo do texto no mobile)
 export const SettingsRow = ({
   title,
   description,
@@ -177,7 +182,8 @@ export const SettingsRow = ({
   badge,
   locked = false,
   lockScope,
-  warning
+  warning,
+  stackOnMobile = false,
 }: {
   title: React.ReactNode;
   description?: string;
@@ -186,11 +192,14 @@ export const SettingsRow = ({
   locked?: boolean;
   lockScope?: "organization" | "workspace" | "system";
   warning?: string;
+  stackOnMobile?: boolean;
 }) => (
-  <div className={`flex items-start sm:items-center justify-between p-4 gap-4 transition-colors ${locked ? 'bg-muted/5' : 'hover:bg-muted/30'}`}>
-    <div className="flex flex-col gap-1.5 max-w-[70%]">
-      <div className="flex items-center gap-2">
-        <span className={`text-sm font-medium ${locked ? 'text-muted-foreground' : 'text-foreground'}`}>{title}</span>
+  <div
+    className={`flex ${stackOnMobile ? "flex-col sm:flex-row" : ""} items-start sm:items-center justify-between p-4 gap-4 transition-colors ${locked ? "bg-muted/5" : "hover:bg-muted/30"}`}
+  >
+    <div className="flex flex-col gap-1.5 min-w-0 flex-1 sm:flex-none sm:max-w-[70%]">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={`text-sm font-medium ${locked ? "text-muted-foreground" : "text-foreground"}`}>{title}</span>
         {badge && <Badge variant={badge.variant || "secondary"} className="text-[10px] uppercase tracking-wider px-1.5 py-0 h-4">{badge.text}</Badge>}
         {locked && <Lock size={12} className="text-muted-foreground/70" />}
       </div>
@@ -198,7 +207,7 @@ export const SettingsRow = ({
       {warning && <span className="text-xs text-destructive font-medium mt-0.5">{warning}</span>}
       {locked && lockScope && <ControlledByOrganization scope={lockScope} />}
     </div>
-    <div className={`flex items-center gap-3 shrink-0 ${locked ? 'opacity-60 pointer-events-none' : ''}`}>
+    <div className={`flex items-center gap-3 ${stackOnMobile ? "w-full sm:w-auto min-w-0" : "shrink-0"} sm:shrink-0 ${locked ? "opacity-60 pointer-events-none" : ""}`}>
       {control}
     </div>
   </div>
@@ -213,6 +222,21 @@ export const SettingsModal = ({
 }) => {
   const [activeTab, setActiveTab] = useState("profile");
   const [searchQuery, setSearchQuery] = useState("");
+  // NOVO: "menu" = lista de categorias | "content" = conteúdo da seção (só afeta o mobile)
+  const [mobileView, setMobileView] = useState<"menu" | "content">("menu");
+
+  // NOVO: sempre abre na lista de categorias no mobile
+  useEffect(() => {
+    if (isOpen) setMobileView("menu");
+  }, [isOpen]);
+
+  // NOVO: fecha com ESC
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   const filteredCategories = useMemo(() => {
     if (!searchQuery) return SIDEBAR_CATEGORIES;
@@ -231,19 +255,24 @@ export const SettingsModal = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[10000] bg-background/80 backdrop-blur-sm"
+            className="fixed inset-0 z-[10000] bg-background/50 backdrop-blur-"
             onClick={onClose}
           />
+          {/* MUDOU: onMouseDown fecha ao clicar fora (este wrapper cobria o backdrop); p-0 no mobile */}
           <motion.div
             initial={{ opacity: 0, scale: 0.98, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-[10001] flex items-center justify-center p-4 sm:p-6"
+            className="fixed inset-0 z-[10001] flex items-center justify-center p-0 sm:p-6"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
           >
-            <div className="w-full max-w-[1200px] h-[85vh] max-h-[800px] rounded-2xl shadow-2xl border border-border/60 overflow-hidden bg-background">
+            {/* MUDOU: tela cheia no mobile, visual original a partir de sm */}
+            <div className="w-full max-w-[1200px] h-[100dvh] sm:h-[85vh] sm:max-h-[800px] sm:rounded-2xl shadow-2xl sm:border border-border/60 overflow-hidden bg-background">
               <SettingsLayout>
-                <SettingsSidebar>
+                <SettingsSidebar className={mobileView === "content" ? "hidden md:flex" : "flex"}>
                   <div className="p-4 flex flex-col gap-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 px-1">
@@ -290,7 +319,11 @@ export const SettingsModal = ({
                               return (
                                 <button
                                   key={item.id}
-                                  onClick={() => setActiveTab(item.id)}
+                                  // MUDOU: também navega para a tela de conteúdo no mobile
+                                  onClick={() => {
+                                    setActiveTab(item.id);
+                                    setMobileView("content");
+                                  }}
                                   className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all text-left ${
                                     isActive
                                       ? "bg-primary/10 text-primary font-medium"
@@ -317,18 +350,30 @@ export const SettingsModal = ({
                   </ScrollArea>
                 </SettingsSidebar>
 
-                <SettingsMainContent>
-                  <div className="h-14 border-b border-border/50 flex items-center justify-between px-6 shrink-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-10">
-                    <h2 className="text-sm font-semibold text-foreground">
-                      {SIDEBAR_CATEGORIES.flatMap(c => c.items).find(i => i.id === activeTab)?.name || "Configurações"}
-                    </h2>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hidden md:flex" onClick={onClose}>
+                <SettingsMainContent className={mobileView === "menu" ? "hidden md:flex" : "flex"}>
+                  <div className="h-14 border-b border-border/50 flex items-center justify-between px-4 md:px-6 shrink-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-10">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {/* NOVO: voltar para a lista (só mobile) */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 rounded-full md:hidden shrink-0"
+                        onClick={() => setMobileView("menu")}
+                      >
+                        <ChevronLeft size={18} />
+                      </Button>
+                      <h2 className="text-sm font-semibold text-foreground truncate">
+                        {SIDEBAR_CATEGORIES.flatMap(c => c.items).find(i => i.id === activeTab)?.name || "Configurações"}
+                      </h2>
+                    </div>
+                    {/* MUDOU: era "hidden md:flex", agora o X aparece também no mobile */}
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full shrink-0" onClick={onClose}>
                       <X size={16} />
                     </Button>
                   </div>
-                  
+
                   <ScrollArea className="flex-1">
-                    <div className="p-6 md:p-10 max-w-4xl mx-auto">
+                    <div className="p-4 sm:p-6 md:p-10 max-w-4xl mx-auto">
                       <AnimatePresence mode="wait">
                         <motion.div
                           key={activeTab}
@@ -440,7 +485,8 @@ const ProfileSection = () => {
   return (
     <div className="space-y-10">
       <SettingsSection title="Perfil Público" description="Gerencie suas informações públicas e de identificação dentro da plataforma.">
-        <div className="flex items-start gap-8 mb-8">
+        {/* MUDOU: avatar e inputs em coluna no mobile */}
+        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-8 mb-8">
           <div
             className="relative group cursor-pointer shrink-0 rounded-full"
             onClick={() => fileInputRef.current?.click()}
@@ -465,7 +511,7 @@ const ProfileSection = () => {
               </div>
             </div>
           </div>
-          <div className="flex-1 space-y-4 pt-2">
+          <div className="flex-1 w-full space-y-4 pt-2">
             <div className="space-y-2">
               <label className="text-xs font-medium text-foreground">Nome Completo</label>
               <Input value={name} onChange={(e) => setName(e.target.value)} className="max-w-md" />
@@ -483,14 +529,16 @@ const ProfileSection = () => {
             description="Email utilizado para login e notificações. Controlado pela organização."
             locked
             lockScope="organization"
-            control={<span className="text-sm font-medium text-muted-foreground">{user?.email || "usuario@empresa.com"}</span>}
+            stackOnMobile
+            control={<span className="text-sm font-medium text-muted-foreground break-all">{user?.email || "usuario@empresa.com"}</span>}
           />
           <SettingsRow
             title="Biografia"
             description="Uma breve descrição sobre você que aparecerá no seu perfil."
+            stackOnMobile
             control={
               <textarea
-                className="w-full max-w-xs min-h-[80px] text-sm flex min-w-[250px] rounded-md border border-input bg-transparent px-3 py-2 shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                className="w-full sm:max-w-xs min-h-[80px] text-sm flex sm:min-w-[250px] rounded-md border border-input bg-transparent px-3 py-2 shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Escreva algo sobre você..."
@@ -517,11 +565,13 @@ const PreferencesSection = () => (
         <SettingsRow
           title="Idioma do Sistema"
           description="Selecione o idioma principal da interface."
+          stackOnMobile
           control={<LanguageSwitcher />}
         />
         <SettingsRow
           title="Fuso Horário"
           description="Usado para calcular datas de entrega e automações."
+          stackOnMobile
           control={<span className="text-sm font-medium text-foreground px-3 py-1.5 bg-muted rounded-md border border-border/50">America/Sao_Paulo (GMT-3)</span>}
         />
         <SettingsRow
@@ -529,6 +579,7 @@ const PreferencesSection = () => (
           description="Controlado pelas diretrizes do workspace atual."
           locked
           lockScope="workspace"
+          stackOnMobile
           control={<span className="text-sm text-muted-foreground">DD/MM/YYYY 24h</span>}
         />
       </SettingsGroup>
@@ -651,11 +702,12 @@ const SecuritySection = () => (
           description="Requerido pelas políticas da sua organização."
           locked
           lockScope="organization"
+          stackOnMobile
           control={<span className="text-sm font-medium text-muted-foreground">Ativo (Google)</span>}
         />
       </SettingsGroup>
     </SettingsSection>
-    
+
     <SettingsSection title="Sessões Ativas" description="Dispositivos que atualmente têm acesso à sua conta.">
       <SettingsGroup>
         <SettingsRow

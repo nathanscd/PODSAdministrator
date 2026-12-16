@@ -94,7 +94,7 @@ export default function AMIWinLossReport() {
     {
       title: t.opp.total || 'Total',
       value: metrics2026.total,
-      hint: `${metrics2026.coverage} utilidades`,
+      hint: `${metrics2026.coverage} clientes`,
       icon: Briefcase,
       tone: 'text-[var(--primary)] bg-[var(--primary)]/10 ring-[var(--primary)]/15',
     },
@@ -119,27 +119,7 @@ export default function AMIWinLossReport() {
       icon: XCircle,
       tone: 'text-[var(--destructive)] bg-[var(--destructive)]/10 ring-[var(--destructive)]/15',
     },
-    {
-      title: 'Conversão',
-      value: `${metrics2026.winRate.toFixed(1)}%`,
-      hint: 'Taxa de conversão comercial',
-      icon: Target,
-      tone: 'text-[var(--chart-4)] bg-[var(--chart-4)]/10 ring-[var(--chart-4)]/15',
-    },
-    {
-      title: 'Homologação',
-      value: `${metrics2026.homologationRate.toFixed(1)}%`,
-      hint: 'Taxa de homologação técnica',
-      icon: ShieldCheck,
-      tone: 'text-[var(--chart-5)] bg-[var(--chart-5)]/10 ring-[var(--chart-5)]/15',
-    },
-    {
-      title: 'Progresso Médio',
-      value: `${metrics2026.avgProgress.toFixed(0)}%`,
-      hint: 'Média de progresso das oportunidades',
-      icon: TrendingUp,
-      tone: 'text-[var(--foreground)] bg-[var(--muted)] ring-[var(--border)]',
-    },
+
   ];
 
   return (
@@ -154,26 +134,9 @@ export default function AMIWinLossReport() {
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] sm:text-3xl">
               Relatório Anual — Desempenho de Oportunidades
             </h1>
-            <p className="max-w-3xl text-sm text-[var(--muted-foreground)]">
-              Ano de referência: 2026 · Comparativo final com 2025 · Dados em tempo real via Firestore
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={resetFilters}
-              className="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline"
-            >
-              Limpar filtros
-            </button>
           </div>
         </div>
 
-        <ReportControls
-          filterOptions={filterOptions}
-          activeFilters={filterState}
-          onFilterChange={setFilter}
-          onFilterReset={resetFilters}
-        />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-7">
           {metricCards.map((item) => {

@@ -98,8 +98,8 @@ function memberForGroup(teamUsers: ReportTeamMember[], group: string) {
 }
 
 function resultLabel(opportunity: Opportunity, props: AMIBIDashboardProps) {
-  if (props.isWin(opportunity.businessStages, opportunity.status)) return "win";
-  if (props.isLoss(opportunity.businessStages, opportunity.status))
+  if (props.isWin(opportunity.businessStages)) return "win";
+  if (props.isLoss(opportunity.businessStages))
     return "loss";
   return "open";
 }
@@ -185,13 +185,13 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
   const [visibleCount, setVisibleCount] = useState(30);
 
   const wins = opportunities.filter((opportunity) =>
-    props.isWin(opportunity.businessStages, opportunity.status),
+    props.isWin(opportunity.businessStages),
   );
   const losses = opportunities.filter((opportunity) =>
-    props.isLoss(opportunity.businessStages, opportunity.status),
+    props.isLoss(opportunity.businessStages),
   );
   const opens = opportunities.filter((opportunity) =>
-    props.isOpen(opportunity.businessStages, opportunity.status),
+    props.isOpen(opportunity.businessStages),
   );
   const closed = wins.length + losses.length;
   const winRate = closed > 0 ? (wins.length / closed) * 100 : 0;
@@ -211,13 +211,13 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
         (opportunity) => groupFor(opportunity) === name,
       );
       const groupWins = records.filter((opportunity) =>
-        props.isWin(opportunity.businessStages, opportunity.status),
+        props.isWin(opportunity.businessStages),
       );
       const groupLosses = records.filter((opportunity) =>
-        props.isLoss(opportunity.businessStages, opportunity.status),
+        props.isLoss(opportunity.businessStages),
       );
       const groupOpen = records.filter((opportunity) =>
-        props.isOpen(opportunity.businessStages, opportunity.status),
+        props.isOpen(opportunity.businessStages),
       );
       const member = memberForGroup(teamUsers, name);
       const utilitiesInGroup = Array.from(
@@ -244,12 +244,12 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
       groups.push({
         name: "Sem grupo atribuído",
         records: unassigned,
-        wins: unassigned.filter((o) => props.isWin(o.businessStages, o.status)),
+        wins: unassigned.filter((o) => props.isWin(o.businessStages)),
         losses: unassigned.filter((o) =>
-          props.isLoss(o.businessStages, o.status),
+          props.isLoss(o.businessStages),
         ),
         open: unassigned.filter((o) =>
-          props.isOpen(o.businessStages, o.status),
+          props.isOpen(o.businessStages),
         ),
         member: undefined,
         utilitiesInGroup: Array.from(
@@ -501,7 +501,7 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
                   <div className="flex items-center justify-between">
                     <CardTitle>3rd Group</CardTitle>
                     <Badge variant="secondary">
-                      24 oportunidades
+                      28 oportunidades
                     </Badge>
                   </div>
                 </CardHeader>
@@ -541,7 +541,7 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
                             <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Neoenergia_%28logomarca%29.svg/3840px-Neoenergia_%28logomarca%29.svg.png?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=thumbnail" className="h-7" />
                           </Badge>
                           <Badge variant="outline" className="py-4">
-                            <img src="https://website.ambarenergia-am.com.br/wp-content/uploads/2020/01/logo-home-nova.png" className="h-7" />
+                            <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Logotipo_da_%C3%82mbar_Energia.svg/3840px-Logotipo_da_%C3%82mbar_Energia.svg.png?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=thumbnail" className="h-7" />
                           </Badge>
                       </div>
                   </div>
@@ -552,7 +552,7 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
                   <div className="flex items-center justify-between">
                     <CardTitle>4th Group</CardTitle>
                     <Badge variant="secondary">
-                      8 oportunidades
+                      9 oportunidades
                     </Badge>
                   </div>
                 </CardHeader>
@@ -804,6 +804,11 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
                       records: group.losses,
                       tone: "text-red-500",
                     },
+                    {
+                      title: "Open",
+                      records: group.open,
+                      tone: "text-gray-500",
+                    },
                   ].map((list) => (
                     <div key={list.title}>
                       <h3 className={`mb-2 text-sm font-semibold ${list.tone}`}>
@@ -869,30 +874,7 @@ export const AMIBIDashboard: React.FC<AMIBIDashboardProps> = (props) => {
                   className="pl-9"
                 />
               </div>
-              <Select value={resultFilter} onValueChange={setResultFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Resultado" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os resultados</SelectItem>
-                  <SelectItem value="win">Win</SelectItem>
-                  <SelectItem value="loss">Loss</SelectItem>
-                  <SelectItem value="open">Open</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={groupFilter} onValueChange={setGroupFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Grupo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os grupos</SelectItem>
-                  {orderedGroups.map((group) => (
-                    <SelectItem key={group.name} value={group.name}>
-                      {group.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              
             </div>
             <div className="divide-y rounded-xl border border-[var(--border)]">
               {completeList.slice(0, visibleCount).map((opportunity) => {

@@ -13,7 +13,7 @@ const normalizeString = (str?: string) => String(str || '').trim().toLowerCase()
 const isWin = (stage?: string, status?: string) => {
   const s = normalizeString(stage);
   const st = normalizeString(status);
-  return ['post sales', 'pós-venda', 'pós venda', 'won', 'ganho', 'bom', 'good'].some(
+  return ['post sales', 'pós-venda', 'pós venda', 'won', 'ganho'].some(
     (v) => s.includes(v) || st.includes(v)
   );
 };
@@ -21,7 +21,7 @@ const isWin = (stage?: string, status?: string) => {
 const isLoss = (stage?: string, status?: string) => {
   const s = normalizeString(stage);
   const st = normalizeString(status);
-  return ['archived', 'arquivo', 'lost', 'perdido', 'cancel', 'ruim', 'bad'].some(
+  return ['archived', 'arquivo', 'lost', 'perdido', 'cancel'].some(
     (v) => s.includes(v) || st.includes(v)
   );
 };
@@ -105,14 +105,6 @@ describe('isLoss classification', () => {
 
   it('returns true for status containing "cancel"', () => {
     expect(isLoss('Prospecção', 'Cancelado')).toBe(true);
-  });
-
-  it('returns true for status containing "ruim"', () => {
-    expect(isLoss('Prospecção', 'Ruim')).toBe(true);
-  });
-
-  it('returns true for status containing "bad"', () => {
-    expect(isLoss('Prospecção', 'Bad')).toBe(true);
   });
 
   it('returns false for non-loss stage/status', () => {
