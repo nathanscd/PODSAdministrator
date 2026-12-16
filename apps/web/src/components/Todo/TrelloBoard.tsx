@@ -53,6 +53,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
+import { Link } from "react-router-dom";
 
 interface TrelloBoardProps {
   boardData: {
@@ -565,7 +566,7 @@ export function TrelloBoard({
                     }
                     placeholder="Nome da tarefa..."
                     className="
-                      h-12 rounded-xl
+                      rounded-xl
                       border-[var(--border-color)]
                       bg-[var(--bg-app)]
                       text-base font-semibold
@@ -578,43 +579,20 @@ export function TrelloBoard({
                 </div>
 
                 {/* Responsável e prazo */}
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="flex flex-row items-center justify-between gap-5">
                   {/* Responsável */}
                   <div className="space-y-2">
                     <Label className="text-xs font-semibold text-[var(--text-secondary)]">
                       Responsáveis
                     </Label>
-
-                    <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
-                      <PopoverTrigger
-                        render={
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="
-                              h-auto min-h-10 w-full justify-start gap-2
-                              rounded-xl px-3 py-1.5 font-normal
-                              border-[var(--border-color)]
-                              bg-[var(--bg-app)]
-                              text-sm text-[var(--text-primary)]
-                              shadow-none
-                              hover:bg-[var(--accent-color)]/5
-                              hover:text-[var(--text-primary)]
-                            "
-                          />
-                        }
-                      >
-                        <UserRound
-                          size={15}
-                          className="shrink-0 text-[var(--accent-color)]"
-                        />
-
+                    <div className="grid grid-cols-2">
                         {selectedAssignees.length > 0 ? (
                           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                             {selectedAssignees.slice(0, 3).map((person) => (
-                              <span
+                              <Link
                                 key={person.id}
-                                className="flex items-center gap-1 rounded-full bg-[var(--accent-color)]/10 px-1.5 py-0.5 text-[10px] font-medium"
+                                to="/profile"
+                                className="flex items-center gap-1 rounded-full text-[10px] font-medium transition-transform hover:scale-[1.1]"
                               >
                                 <Avatar
                                   size="xs"
@@ -622,10 +600,7 @@ export function TrelloBoard({
                                   alt={person.name}
                                   initials={initials(person.name)}
                                 />
-                                <span className="max-w-[80px] truncate">
-                                  {person.name}
-                                </span>
-                              </span>
+                              </Link>
                             ))}
                             {selectedAssignees.length > 3 && (
                               <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
@@ -635,16 +610,27 @@ export function TrelloBoard({
                           </div>
                         ) : (
                           <span className="text-[var(--text-secondary)]">
-                            Selecionar responsáveis
+                            
                           </span>
                         )}
-
-                        <ChevronDown
-                          size={14}
-                          className="ml-auto shrink-0 text-[var(--text-secondary)]"
-                        />
+                          
+                      <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
+                        <PopoverTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="
+                                rounded-full h-7 w-7 justify-center items-center
+                                text-xs text-[var(--text-primary)] cursor-pointer
+                                shadow-none
+                              "
+                            />
+                          }
+                        >
+                          <Plus />
                       </PopoverTrigger>
-
+                        
                       <PopoverContent
                         align="start"
                         className="
@@ -654,6 +640,7 @@ export function TrelloBoard({
                           text-[var(--text-primary)] shadow-xl
                         "
                       >
+                        
                         <div className="relative">
                           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                           <Input
@@ -683,7 +670,7 @@ export function TrelloBoard({
                                 type="button"
                                 aria-pressed={isSelected}
                                 onClick={() => toggleAssignee(person.id)}
-                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                                className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors ${
                                   isSelected
                                     ? "bg-[var(--accent-color)]/10"
                                     : "hover:bg-[var(--accent-color)]/5"
@@ -727,11 +714,26 @@ export function TrelloBoard({
                         </div>
                       </PopoverContent>
                     </Popover>
-
+                    </div>
+                    
                     <p className="text-[10px] text-[var(--text-secondary)]">
                       Selecione uma ou mais pessoas.
                     </p>
                   </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="task-content"
+                    className="text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Label
+                  </Label>
+                  <div className="flex flex-row wrap gap-2">
+                    <div className="bg-green-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Green</div>
+                    <div className="bg-red-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Red</div>
+                    <div className="bg-yellow-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Yellow</div>
+                  </div>
+                </div>
 
                   {/* Prazo */}
                   <div className="space-y-2">
@@ -749,8 +751,8 @@ export function TrelloBoard({
                             type="button"
                             variant="outline"
                             className="
-                              h-10 w-full justify-start gap-2
-                              rounded-xl px-3 font-normal
+                              w-full justify-start gap-2
+                              rounded-sm px-3 font-normal
                               border-[var(--border-color)]
                               bg-[var(--bg-app)]
                               text-sm text-[var(--text-primary)]
