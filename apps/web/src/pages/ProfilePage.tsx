@@ -122,7 +122,7 @@ export default function ProfilePage() {
 
   return (
     <PageTransition>
-      <div className="min-h-screen pl-10 pr-15 bg-[var(--bg-app)] flex flex-col items-center justify-center ">
+      <div className="min-h-screen pl-10 pr-15 bg-[var(--bg-app)] flex flex-col justify-top ">
 
         <div className="w-full relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
           <div className="relative bg-red-900 h-100 max-w-screen mb-10 rounded-sm">

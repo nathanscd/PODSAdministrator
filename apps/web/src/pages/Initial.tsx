@@ -315,10 +315,7 @@ export default function Initial() {
               <CalendarClock className="size-3.5" />
               {new Date().toLocaleDateString("pt-BR")}
             </Badge>
-            <Button variant="outline" onClick={() => navigate("/task-tracker")}>
-              Abrir tracker
-              <ArrowUpRight data-icon="inline-end" />
-            </Button>
+
           </div>
         </div>
 
