@@ -125,7 +125,7 @@ export default function ProfilePage() {
       <div className="min-h-screen pl-10 pr-15 bg-[var(--bg-app)] flex flex-col justify-top ">
 
         <div className="w-full relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="relative bg-red-900 h-100 max-w-screen mb-10 rounded-sm">
+          <div className="relative bg-[var(--accent-color)] h-70 max-w-screen mb-10 rounded-sm">
     
           </div>
           {/* Minimal Header */}
