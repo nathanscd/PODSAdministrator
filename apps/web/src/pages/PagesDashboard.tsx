@@ -1,29 +1,25 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { usePages } from "../hooks/usePages";
-import { useAuth } from "../contexts/AuthContext";
-import { useToast } from "../contexts/ToastContext";
-import { useTitle } from "../hooks/useTitle";
-import { logAction } from "../utils/systemLogger";
-import { fromStoredSpreadsheet } from "../utils/spreadsheet";
-import {
-  FileSpreadsheet,
-  FileText,
-  Globe,
-  Loader2,
-  Plus,
-  Presentation,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { FileText, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import PageTransition from "../components/PageTransition";
 import type { Page, PageType } from "../types";
-import { PageHero } from "../components/ui/page-hero";
+import { usePages } from "../hooks/usePages";
+import { useTitle } from "../hooks/useTitle";
+import { useToast } from "../contexts/ToastContext";
+import { logAction } from "../utils/systemLogger";
 import { Button } from "../components/ui/button";
-import { ButtonGroup } from "../components/ui/button-group";
 import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { EmptyState } from "../components/ui/empty-state";
-import { StatusBadge } from "../components/ui/status-badge";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 
 const FILTERS = [
   {
@@ -31,24 +27,14 @@ const FILTERS = [
     label: "Anotações",
     singular: "anotação",
     createTitle: "Nova Anotação",
-    icon: FileText,
     empty: "Nenhuma anotação ainda.",
   },
   {
-    id: "presentation" as const,
-    label: "Apresentações",
-    singular: "apresentação",
-    createTitle: "Nova Apresentação",
-    icon: Presentation,
-    empty: "Nenhuma apresentação ainda.",
-  },
-  {
-    id: "spreadsheet" as const,
-    label: "Planilhas",
-    singular: "planilha",
-    createTitle: "Nova Planilha",
-    icon: FileSpreadsheet,
-    empty: "Nenhuma planilha ainda.",
+    id: "oportunidade" as const,
+    label: "Oportunidades",
+    singular: "oportunidade",
+    createTitle: "Nova Oportunidade",
+    empty: "Nenhuma oportunidade ainda.",
   },
 ];
 
@@ -67,28 +53,180 @@ function formatDate(value: unknown): string {
 }
 
 function pagePreview(page: Page): string {
-  if (page.type === "presentation") {
-    return `${page.slides?.length ?? 1} ${page.slides?.length === 1 ? "slide" : "slides"}`;
-  }
-  if (page.type === "spreadsheet") {
-    const sheet = fromStoredSpreadsheet(page.sheet);
-    const rows = sheet?.rows.length ?? 8;
-    const columns = sheet?.rows[0]?.length ?? 6;
-    return `${rows} linhas × ${columns} colunas`;
-  }
   const text = page.content?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  return text ? text.slice(0, 96) : "Anotação sem conteúdo";
+  return text ? text.slice(0, 250) : "Anotação sem conteúdo";
+}
+
+function isOpportunity(page: Page): boolean {
+  return page.linkedOpportunityId != null;
+}
+
+function kindOf(page: Page): DocumentKind {
+  return isOpportunity(page) ? "oportunidade" : "document";
+}
+
+function isNoteLike(page: Page): boolean {
+  const type = (page as { type?: string }).type;
+  return isOpportunity(page) || type === "document" || type === "oportunidade";
 }
 
 function editorPath(page: Page): string {
-  if (page.type === "presentation") return `/apresentacoes?id=${page.id}`;
-  if (page.type === "spreadsheet") return `/planilhas?id=${page.id}`;
   return `/page/${page.id}`;
 }
 
+function ConfirmDelete({
+  onCancel,
+  onConfirm,
+  disabled,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="mt-1 p-2">
+      <Label className="text-sm opacity-80">Tem certeza?</Label>
+      <p className="mt-1 text-xs">
+        Essa ação é <span>irreversível</span>
+      </p>
+      <div className="mt-2 flex flex-row justify-end gap-1">
+        <Button onClick={onCancel} disabled={disabled} variant="ghost" size="xs">
+          Cancelar
+        </Button>
+        <Button
+          onClick={onConfirm}
+          disabled={disabled}
+          variant="destructive"
+          size="xs"
+        >
+          {disabled ? "Deletando..." : "Confirmar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+
+function DocumentCard({
+  page,
+  onOpen,
+  onDelete,
+}: {
+  page: Page;
+  onOpen: (page: Page) => void;
+  onDelete: (page: Page) => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleConfirmDelete() {
+    setDeleting(true);
+    setError(null);
+
+    try {
+      await onDelete(page);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível excluir.",
+      );
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="group/card flex flex-col items-center gap-2">
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirming(false);
+            setError(null);
+            setDeleting(false);
+          }
+        }}
+      >
+        <ContextMenuTrigger>
+          <button
+            type="button"
+            onClick={() => onOpen(page)}
+            className="mb-10 mr-3 flex cursor-pointer flex-col items-center gap-2"
+          >
+            <div className="flex h-50 w-70 items-start justify-center overflow-hidden rounded-md border border-[var(--border-color)] bg-white p-1 transition-colors group-hover/card:border-[var(--accent-color)]">
+              <div className="relative h-full w-full overflow-hidden">
+                <p className="p-5 text-justify text-xs leading-relaxed text-black">
+                  {pagePreview(page)}
+                </p>
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-50 bg-gradient-to-t from-white to-transparent" />
+              </div>
+            </div>
+
+            <span className="line-clamp-1 max-w-70 rounded-xs px-2 text-sm transition-colors group-hover/card:bg-[var(--accent-color)] group-hover/card:text-white">
+              {page.title}
+            </span>
+
+            <span className="text-[11px] text-[var(--muted-foreground)]">
+              {formatDate(page.updatedAt ?? page.createdAt)}
+            </span>
+          </button>
+        </ContextMenuTrigger>
+
+        <ContextMenuContent className="w-52">
+          <ContextMenuGroup>
+          <ContextMenuLabel className="line-clamp-1">
+            {page.title}
+          </ContextMenuLabel>
+
+          <ContextMenuSeparator />
+
+          <ContextMenuItem onSelect={() => onOpen(page)}>
+            Editar
+          </ContextMenuItem>
+
+          <ContextMenuSeparator />
+
+          {!confirming ? (
+            <Button
+              variant="destructive"
+              onClick={(event) => {
+                event.preventDefault();
+                setConfirming(true);
+              }}
+              className=""
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Deletar
+            </Button>
+          ) : (
+            <>
+              <ConfirmDelete
+                disabled={deleting}
+                onCancel={() => {
+                  setConfirming(false);
+                  setError(null);
+                }}
+                onConfirm={() => void handleConfirmDelete()}
+              />
+
+              {error && (
+                <p className="px-2 pb-2 text-xs font-medium text-rose-500">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+          </ContextMenuGroup>
+        </ContextMenuContent>
+      </ContextMenu>
+    </div>
+  );
+}
+
+
 export default function DocumentsPage() {
   const { pages, loading, createPage, deletePage } = usePages();
-  const { isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [activeKind, setActiveKind] = useState<DocumentKind>("document");
@@ -98,7 +236,7 @@ export default function DocumentsPage() {
   const documents = useMemo(
     () =>
       pages
-        .filter((page): page is Page => ["document", "presentation", "spreadsheet"].includes(page.type))
+        .filter(isNoteLike)
         .sort((a, b) => {
           const time = (value: unknown) =>
             value && typeof value === "object" && "seconds" in value
@@ -111,43 +249,36 @@ export default function DocumentsPage() {
 
   const counts = useMemo(
     () =>
-      FILTERS.reduce(
-        (result, filter) => ({
-          ...result,
-          [filter.id]: documents.filter((page) => page.type === filter.id).length,
-        }),
-        {} as Record<DocumentKind, number>,
+      documents.reduce(
+        (acc, page) => {
+          acc[kindOf(page)] += 1;
+          return acc;
+        },
+        { document: 0, oportunidade: 0 } as Record<DocumentKind, number>,
       ),
     [documents],
   );
+
+  const activeFilter = FILTERS.find((filter) => filter.id === activeKind) ?? FILTERS[0];
 
   const visibleDocuments = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR");
     return documents.filter(
       (page) =>
-        page.type === activeKind &&
+        kindOf(page) === activeKind &&
         (!normalized || page.title.toLocaleLowerCase("pt-BR").includes(normalized)),
     );
   }, [activeKind, documents, query]);
 
-  const activeFilter = FILTERS.find((filter) => filter.id === activeKind) ?? FILTERS[0];
-  const EmptyIcon = activeFilter.icon;
-
   async function handleCreate() {
     try {
-      const id = await createPage(activeFilter.createTitle, activeKind as PageType);
+      const id = await createPage(activeFilter.createTitle, "document" as PageType);
       if (!id) {
         addToast("Entre na sua conta para criar documentos.", "error");
         return;
       }
       void logAction("Criou Documento", activeFilter.createTitle);
-      navigate(
-        activeKind === "presentation"
-          ? `/apresentacoes?id=${id}`
-          : activeKind === "spreadsheet"
-            ? `/planilhas?id=${id}`
-            : `/page/${id}`,
-      );
+      navigate(`/page/${id}`);
     } catch (cause) {
       console.error("Falha ao criar documento", { kind: activeKind, cause });
       const detail = cause instanceof Error ? cause.message : String(cause);
@@ -155,139 +286,97 @@ export default function DocumentsPage() {
     }
   }
 
-  async function handleDelete(event: React.MouseEvent, page: Page) {
-    event.stopPropagation();
-    if (!window.confirm(`Excluir "${page.title}"?`)) return;
+  async function handleDelete(page: Page) {
     try {
       await deletePage(page.id);
       logAction("Excluiu Documento", page.id);
       addToast("Documento excluído.", "info");
     } catch {
       addToast("Não foi possível excluir o documento.", "error");
+      throw new Error("Não foi possível excluir o documento.");
     }
   }
 
   return (
     <PageTransition>
-      <div className="min-h-screen bg-[var(--bg-app)] px-6 py-10 md:px-10">
-        <div className="mx-auto w-full max-w-[1400px] space-y-7">
-          <PageHero
-            title="Documentos"
-            description={`Um único lugar para anotações, apresentações e planilhas.${isAdmin ? " (administrador)" : ""}`}
-            icon={<FileText className="h-6 w-6 text-[var(--primary)]" />}
-            actions={
-              <Button onClick={() => void handleCreate()} className="gap-2 rounded-full px-5">
+      <div
+        className="mx-auto flex min-h-screen w-full max-w-[1600px] flex-col"
+        data-lenis-prevent
+      >
+        <header className="sticky top-0 z-10 flex w-full flex-col items-center gap-3 border-b border-[var(--border-color)] bg-[var(--bg-app)]/80 pb-3 pt-4 backdrop-blur">
+          <Label className="text-sm text-[var(--muted-foreground)]">Escolha um tipo</Label>
+
+          <div className="flex flex-wrap items-center  gap-3">
+            {FILTERS.map(({ id, label }) => (
+              <Button
+                key={id}
+                type="button"
+                variant={activeKind === id ? "secondary" : "ghost"}
+                size="sm"
+                className="gap-2 text-base"
+                onClick={() => setActiveKind(id)}
+                aria-pressed={activeKind === id}
+              >
+                {label}
+                <span className="rounded-xs bg-foreground/10 px-2 py-0.5 text-[10px] font-semibold">
+                  {counts[id]}
+                </span>
+              </Button>
+            ))}
+          </div>
+
+          <div className="relative w-full max-w-md px-5">
+            <Search className="pointer-events-none absolute left-8 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Buscar ${activeFilter.label.toLowerCase()}...`}
+              className="h-10 rounded-full border-[var(--border-color)] bg-[var(--card-bg)] pl-9"
+              aria-label={`Buscar ${activeFilter.label}`}
+            />
+          </div>
+        </header>
+
+        <main className="flex w-full flex-1 flex-col gap-10 px-5 py-8">
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label className="text-xl">{activeFilter.label}</Label>
+              <Button type="button" onClick={() => void handleCreate()} className="gap-2">
                 <Plus className="h-4 w-4" />
                 {activeFilter.createTitle}
               </Button>
-            }
-          />
+            </div>
 
-          <div className="flex flex-col gap-4 rounded-[28px] border border-white/60 bg-card/70 p-4 shadow-[0_18px_60px_-30px_rgba(15,23,42,0.5)] backdrop-blur-xl dark:border-white/10 md:flex-row md:items-center md:justify-between">
-            <ButtonGroup
-              aria-label="Tipo de documento"
-              className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg-app)]/60 p-1.5 md:w-auto"
-            >
-              {FILTERS.map(({ id, label, icon: Icon }) => (
-                <Button
-                  key={id}
-                  type="button"
-                  variant={activeKind === id ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setActiveKind(id)}
-                  aria-pressed={activeKind === id}
-                  className="flex-1 gap-2 rounded-xl px-4 md:flex-none"
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                  <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-[10px] font-semibold">
-                    {counts[id] ?? 0}
-                  </span>
-                </Button>
-              ))}
-            </ButtonGroup>
-
-            <div className="relative w-full md:w-80">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Buscar ${activeFilter.label.toLowerCase()}...`}
-                className="h-10 rounded-2xl border-[var(--border)] bg-[var(--bg-app)]/70 pl-9"
-                aria-label={`Buscar ${activeFilter.label}`}
+            {loading ? (
+              <p className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Carregando documentos...
+              </p>
+            ) : visibleDocuments.length === 0 ? (
+              <EmptyState
+                icon={<FileText className="h-8 w-8 text-[var(--muted-foreground)]" />}
+                title={query ? "Nenhum resultado" : activeFilter.empty}
+                description={
+                  query
+                    ? "Tente outro termo ou limpe a busca."
+                    : `Crie uma ${activeFilter.singular} para começar.`
+                }
+                primaryActionLabel={activeFilter.createTitle}
+                onPrimaryAction={() => void handleCreate()}
               />
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[var(--muted-foreground)]">
-              <Loader2 className="h-4 w-4 animate-spin" /> Carregando documentos...
-            </div>
-          ) : visibleDocuments.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {visibleDocuments.map((page) => {
-                const Icon = activeFilter.icon;
-                return (
-                  <article
+            ) : (
+              <div className="flex flex-wrap items-center">
+                {visibleDocuments.map((page) => (
+                  <DocumentCard
                     key={page.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => navigate(editorPath(page))}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") navigate(editorPath(page));
-                    }}
-                    className="group relative flex min-h-[220px] cursor-pointer flex-col overflow-hidden rounded-md border border-black/60 bg-card/80 p-6 backdrop-blur-xl transition-all duration-300 hover:hover:border-[var(--primary)]/30 hover:shadow-[0_28px_70px_-28px_rgba(15,23,42,0.20)] dark:border-white/10"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-md bg-gradient-to-br from-[var(--primary)]/20 to-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-inset ring-white/40">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(event) => void handleDelete(event, page)}
-                        className="rounded-full bg-rose-500/10 p-2 text-rose-500 opacity-0 transition-all hover:bg-rose-500 hover:text-white group-hover:opacity-100"
-                        aria-label={`Excluir ${page.title}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="my-auto space-y-2">
-                      <h3 className="line-clamp-2 text-lg font-semibold tracking-tight text-[var(--foreground)]">
-                        {page.title}
-                      </h3>
-                      <p className="line-clamp-2 text-sm text-[var(--muted-foreground)]">
-                        {pagePreview(page)}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-[var(--border)] pt-4 text-[11px] font-medium text-[var(--muted-foreground)]">
-                      <span>{formatDate(page.updatedAt ?? page.createdAt)}</span>
-                      <div className="flex items-center gap-2">
-                        {page.isPublic && <Globe className="h-3.5 w-3.5" aria-label="Público" />}
-                        {page.linkedOpportunityId && (
-                          <StatusBadge status="info" label="Vinculado" dot={false} />
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              icon={<EmptyIcon className="h-8 w-8 text-[var(--muted-foreground)]" />}
-              title={query ? "Nenhum resultado" : activeFilter.empty}
-              description={
-                query
-                  ? "Tente outro termo ou limpe a busca."
-                  : `Crie uma ${activeFilter.singular} para começar.`
-              }
-              primaryActionLabel={activeFilter.createTitle}
-              onPrimaryAction={() => void handleCreate()}
-            />
-          )}
-        </div>
+                    page={page}
+                    onOpen={(p) => navigate(editorPath(p))}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
       </div>
     </PageTransition>
   );

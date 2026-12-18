@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Table } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Label } from "../components/ui/label";
 import { usePages } from "../hooks/usePages";
 import type { Page } from "../types";
 
-// Placeholders do grid de templates. Todos são "Em branco" por enquanto;
-// quando existirem templates reais, troque por um array com onClick próprio.
-const TEMPLATES = Array.from({ length: 7 }, (_, index) => ({
-  key: `template-${index}`,
-  label: "Em branco",
-}));
+const TEMPLATES = [
+  { key: "blank", label: "Em branco", color: "", img:"/sheet.png" },
+  { key: "pricing", label: "Pricing Model", color: "", img:"/SMC.png" },
+  { key: "smc-information", label: "SMC Client Information", color: "", img:"/SMC.png" },
+  { key: "zeus-information", label: "Zeus Client Information", color: "", img:"/zeus.png" },
+  { key: "bidding", label: "Bidding Solicitation", color: "", img:"/SMC.png" },
+  { key: "nda", label: "NDA Template", color: "", img:"/SMC.png" },
+  { key: "checklist", label: "Checklist", color: "", img:"/SMC.png" },
+];
 
 type Category = "all" | "opportunities" | "templates";
 
@@ -104,12 +107,12 @@ export default function SpreadsheetDashboard() {
               <button
                 key={template.key}
                 type="button"
-                disabled={creating}
-                onClick={() => void handleCreate()}
-                className="flex shrink-0 cursor-pointer flex-col items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
+                
+                
+                className="flex group shrink-0 cursor-pointer flex-col items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <div className="h-50 w-70 rounded-md border border-[var(--border-color)] bg-white" />
-                <span className="text-sm">{template.label}</span>
+                <div className="h-50 w-70 rounded-md border border-[var(--border-color)] bg-white flex justify-center border border-transparent p-1 px-1 group-hover:border-[var(--accent-color)]"> <img className="rounded-sm" src={template.img} /></div>
+                <span className="line-clamp-1 text-sm max-w-70 group-hover:bg-[var(--accent-color)] group-hover:text-white px-2 rounded-xs">{template.label}</span>
               </button>
             ))}
           </div>
@@ -133,10 +136,10 @@ export default function SpreadsheetDashboard() {
                   key={page.id}
                   type="button"
                   onClick={() => openDocument(page.id)}
-                  className="flex max-w-70 cursor-pointer flex-col items-center justify-center gap-2"
+                  className="group flex cursor-pointer flex-col items-center justify-center gap-2"
                 >
-                  <div className="h-50 w-70 rounded-md border border-[var(--border-color)] bg-white" />
-                  <span className="line-clamp-1 text-sm">{page.title}</span>
+                  <div className="h-50 w-70 rounded-md border border-[var(--border-color)] bg-white flex justify-center border border-transparent p-1 px-1 group-hover:border-[var(--accent-color)]"> <img src="/sheet.png" /></div>
+                  <span className="line-clamp-1 text-sm max-w-70 group-hover:bg-[var(--accent-color)] group-hover:text-white px-2 rounded-xs">{page.title}</span>
                 </button>
               ))
             )}
