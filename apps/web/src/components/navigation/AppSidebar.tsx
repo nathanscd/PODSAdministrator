@@ -45,6 +45,7 @@ const searchCatalog: SearchItem[] = [
   { label: "Relatorio Anual 2026", path: "/AMIWinLossReport", description: "Relatório anual 2026 com comparativo 2025", keywords: ["relatorio", "anual"], category: "Reports" },
   { label: "Workspace", path: "/workspace", description: "Workspace", keywords: ["workspace"], category: "Workspace" },
   { label: "Documentos", path: "/documentos", description: "Documentos e páginas", keywords: ["pages", "docs"], category: "Documentos" },
+  { label: "Planilhas", path: "/planilhas", description: "Documentos e Planilhas", keywords: ["pages", "docs"], category: "Planilhas" },
   { label: "Arquivos conectados", path: "/documents", description: "Arquivos conectados", keywords: ["files", "folders"], category: "Documentos" },
   { label: "Apresentações", path: "/apresentacoes", description: "Apresentações", keywords: ["slides"], category: "Workspace" },
   { label: "Planilhas", path: "/planilhas", description: "Planilhas", keywords: ["sheets"], category: "Workspace" },

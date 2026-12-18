@@ -39,6 +39,7 @@ export const APP_NAV_SECTIONS: AppNavSection[] = [
     label: "Trabalho",
     items: [
       { id: "pages", to: "/documentos", label: "Documentos", icon: FileText, description: "Documentos e páginas" },
+      { id: "planilhas", to: "/planilhas", label: "Planilhas", icon: FileSpreadsheet, description: "PLanilhas" },
       { id: "todo", to: "/todo", label: "Quadros", icon: CheckSquare, description: "Quadros e tarefas" },
       { id: "opps", to: "/opportunities", label: "Oportunidades", icon: BarChart2, description: "Pipeline comercial" },
     ],

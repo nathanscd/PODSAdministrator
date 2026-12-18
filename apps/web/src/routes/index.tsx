@@ -3,6 +3,7 @@ import { lazy } from "react";
 import { usePlatform } from "../core/providers/PlatformProvider";
 import PrivateRoute from "../components/PrivateRoute";
 import Layout from "../components/Layout";
+import SpreadsheetDashboard from "@/pages/SpreadsheetDashboard";
 
 const UnderConstruction = lazy(() => import("../pages/Construction"));
 const LoginPage = lazy(() => import("../pages/Auth/LoginPage"));
@@ -86,7 +87,8 @@ function AppRoutes() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/apresentacoes" element={<PresentationsPage />} />
-            <Route path="/planilhas" element={<SpreadsheetsPage />} />
+            <Route path="/planilhas" element={<SpreadsheetDashboard />} />
+            <Route path="/planilhas/:id" element={<SpreadsheetsPage />} />
             <Route path="/construction" element={<UnderConstruction />} />
             {modules.map((module) =>
               module.routes?.map((route) => <Route key={`${module.key}-${route}`} path={route} element={<Initial />} />),

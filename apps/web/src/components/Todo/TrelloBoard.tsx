@@ -27,10 +27,28 @@ import {
 } from "@/components/ui/drawer";
 
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Avatar } from "@/components/ui/base/avatar/avatar";
@@ -81,6 +99,43 @@ const initials = (name = "") =>
     .slice(0, 2)
     .toUpperCase() || "?";
 
+function ConfirmDelete({
+  onCancel,
+  onConfirm,
+  disabled,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="mt-2 p-2">
+      <Label className="text-sm opacity-80">Tem certeza?</Label>
+      <p className="mt-1 text-xs">
+        Essa ação é <span>irreversível</span>
+      </p>
+      <div className="mt-2 flex flex-row">
+        <Button
+          onClick={onCancel}
+          disabled={disabled}
+          variant="ghost"
+          size="xs"
+        >
+          Cancelar
+        </Button>
+        <Button
+          onClick={onConfirm}
+          disabled={disabled}
+          variant="destructive"
+          size="xs"
+        >
+          {disabled ? "Deletando..." : "Confirmar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function TrelloBoard({
   boardData,
   usersList,
@@ -101,6 +156,12 @@ export function TrelloBoard({
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Task>>({});
 
+  // Confirmação de exclusão (coluna e tarefa)
+  const [confirmColumnId, setConfirmColumnId] = useState<string | null>(null);
+  const [confirmTaskId, setConfirmTaskId] = useState<string | null>(null);
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const selectedTask = selectedTaskId ? boardData.tasks[selectedTaskId] : null;
   const { user } = useAuth();
 
@@ -109,6 +170,34 @@ export function TrelloBoard({
   const filteredUsers = usersList.filter((person) =>
     person.name.toLowerCase().includes(assigneeSearch.trim().toLowerCase()),
   );
+
+  type AssigneeOption = { value: string; label: string };
+
+  const assigneeOptions: AssigneeOption[] = [
+    { value: "all", label: "Todas as pessoas" },
+    { value: "mine", label: "Atribuídas a mim" },
+    { value: "__unassigned__", label: "Sem responsável" },
+    ...usersList.map((u) => ({ value: u.id, label: u.name })),
+  ];
+
+  const selectedAssignee: AssigneeOption =
+    assigneeOptions.find((o) => o.value === assignee) ?? assigneeOptions[0];
+
+  const handleDeleteTask = async (taskId: string) => {
+    setDeletingTaskId(taskId);
+    setDeleteError(null);
+
+    try {
+      await deleteTask(taskId);
+      if (selectedTaskId === taskId) setSelectedTaskId(null);
+      setConfirmTaskId(null);
+    } catch (err) {
+      setDeleteError("Erro ao deletar. Tente novamente.");
+      console.error(err);
+    } finally {
+      setDeletingTaskId(null);
+    }
+  };
 
   const toggleAssignee = (id: string) => {
     setDraft((current) => {
@@ -217,48 +306,56 @@ export function TrelloBoard({
 
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between" >
+      <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="relative w-full xl:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cartões..."
-            className="h-10 pl-9"
+            className="pl-9"
           />
         </div>
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <select
-            value={assignee}
-            onChange={(e) => setAssignee(e.target.value)}
-            className="h-10 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring"
+          <Select
+            items={assigneeOptions}
+            value={selectedAssignee}
+            itemToStringValue={(option: AssigneeOption) => option.label}
+            onValueChange={(option: AssigneeOption | null) => {
+              if (!option) return;
+              setAssignee(option.value);
+            }}
           >
-            <option value="all">Todas as pessoas</option>
-            <option value="mine">A mim atribuído</option>
-            <option value="__unassigned__">Sem responsável</option>
-            {usersList.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name}
-              </option>
-            ))}
-          </select>
-          <Button variant="outline" className="h-10 gap-2">
-            <LayoutGrid className="h-4 w-4" /> Quadros
-          </Button>
+            <SelectTrigger className="w-[160px] h-8 text-xs font-medium border-none bg-transparent shadow-none focus:ring-0 p-0 text-foreground">
+              <SelectValue className="ml-3" placeholder="Todas as pessoas" />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl">
+              <SelectGroup className="rounded-lg text-xs">
+                <SelectItem value="all" className="rounded-lg text-xs">
+                  Todas as pessoas
+                </SelectItem>
+                {usersList.map((u) => (
+                  <SelectItem
+                    key={u.id}
+                    value={u.id}
+                    className="rounded-lg text-xs"
+                  >
+                    {u.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
       <DragDropContext onDragEnd={onDragEnd}>
-        <Droppable
-          droppableId="all-columns"
-          direction="horizontal"
-          type="column"
-        >
+        <Droppable droppableId="" direction="horizontal" type="column">
           {(provided) => (
             <div
               ref={provided.innerRef}
               {...provided.droppableProps}
-              className="flex h-[calc(100vh-230px)] min-h-[520px] gap-4 overflow-x-auto pb-5"
+              className="flex h-fit gap-4 overflow-x-auto pb-5"
               data-lenis-prevent
             >
               {boardData.columnOrder.map((columnId, index) => {
@@ -271,12 +368,13 @@ export function TrelloBoard({
                       visibleTasks.some((visible) => visible.id === task.id),
                   );
                 const isDone = columnId === doneColumnId;
+                const confirming = confirmColumnId === column.id;
 
                 return (
                   <Draggable
                     key={column.id}
                     draggableId={column.id}
-                    index={index} 
+                    index={index}
                   >
                     {(drag) => (
                       <div
@@ -289,7 +387,7 @@ export function TrelloBoard({
                           className="mb-3 flex h-11 items-center gap-2 rounded-xl px-2"
                         >
                           <span
-                            className={`h-2.5 w-2.5 rounded-full ${isDone ? "bg-emerald-500" : "bg-primary"}`}
+                            className={`h-2.5 w-4 rounded-xs ${isDone ? "bg-emerald-500" : "bg-primary"}`}
                           />
                           <input
                             value={column.title}
@@ -298,20 +396,56 @@ export function TrelloBoard({
                             }
                             className="min-w-0 flex-1 bg-transparent text-sm outline-none"
                           />
-                          <Badge
-                            variant="secondary"
-                            className="rounded-md tabular-nums"
+
+                          <DropdownMenu
+                            onOpenChange={(open) => {
+                              if (!open) setConfirmColumnId(null);
+                            }}
                           >
+                            <DropdownMenuTrigger
+                              render={<Button variant="ghost" />}
+                            >
+                              <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-fit transition-w ease">
+                              {confirming && (
+                                <div className=" absolute inset-0 z-10 rounded-md bg-black/30 backdrop-blur-[0.6px]" />
+                              )}
+                              <DropdownMenuGroup>
+                                <DropdownMenuLabel>
+                                  {column.title}
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem>Editar</DropdownMenuItem>
+                                <DropdownMenuItem>Mover</DropdownMenuItem>
+                              </DropdownMenuGroup>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuGroup>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setConfirmColumnId(column.id);
+                                  }}
+                                >
+                                  Deletar
+                                </Button>
+                                {confirming && (
+                                  <div className="relative z-20">
+                                    <ConfirmDelete
+                                      onCancel={() => setConfirmColumnId(null)}
+                                      onConfirm={() => {
+                                        deleteColumn(column.id);
+                                        setConfirmColumnId(null);
+                                      }}
+                                    />
+                                  </div>
+                                )}
+                              </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <Badge variant="secondary" className="rounded-xs">
                             {columnTasks.length}
                           </Badge>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => deleteColumn(column.id)}
-                            title="Excluir coluna"
-                          >
-                            <Trash2 className="h-4 w-4 text-muted-foreground" />
-                          </Button>
                         </div>
 
                         <Droppable droppableId={column.id} type="task">
@@ -319,7 +453,7 @@ export function TrelloBoard({
                             <div
                               ref={drop.innerRef}
                               {...drop.droppableProps}
-                              className={`flex flex-1 flex-col gap-2 rounded-2xl border p-2 transition-colors ${snapshot.isDraggingOver ? "border-primary/50 bg-primary/5" : "border-border/70 bg-muted/40"}`}
+                              className={`flex flex-1 flex-col gap-2 rounded-2xl border p-2 transition-colors ${snapshot.isDraggingOver ? "border-primary/50 bg-primary/5" : "border-border/70 bg-[var(--app-bg)]"}`}
                             >
                               {columnTasks.map((task, taskIndex) => {
                                 const taskAssignees = getTaskAssignees(
@@ -333,104 +467,193 @@ export function TrelloBoard({
                                     draggableId={task.id}
                                     index={taskIndex}
                                   >
-                                    {(taskDrag, taskSnapshot) => (
-                                      <Card
-                                        ref={taskDrag.innerRef}
-                                        {...taskDrag.draggableProps}
-                                        {...taskDrag.dragHandleProps}
-                                        onClick={() => openTask(task)}
-                                        className={`group cursor-pointer gap-3 rounded-xl border-border/70 p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md ${taskSnapshot.isDragging ? "rotate-[1deg] ring-2 ring-primary/30" : ""}`}
-                                      >
-                                        <div className="flex items-start justify-between gap-2">
-                                          <Badge
-                                            variant="outline"
-                                            className={`rounded-md px-1.5 py-0 text-[10px] ${priorityStyle(task.priority)} ${isDone ? "opacity-70" : ""}`}
+                                    {(taskDrag, taskSnapshot) => {
+                                      const isConfirmingTask =
+                                        confirmTaskId === task.id;
+                                      const isDeletingTask =
+                                        deletingTaskId === task.id;
+
+                                      return (
+                                        // O ref e as props do drag ficam no elemento mais externo
+                                        <div
+                                          ref={taskDrag.innerRef}
+                                          {...taskDrag.draggableProps}
+                                          {...taskDrag.dragHandleProps}
+                                        >
+                                          <ContextMenu
+                                            onOpenChange={(open) => {
+                                              if (!open) {
+                                                setConfirmTaskId(null);
+                                                setDeleteError(null);
+                                              }
+                                            }}
                                           >
-                                            {task.priority === "high"
-                                              ? "Alta"
-                                              : task.priority === "low"
-                                                ? "Baixa"
-                                                : "Média"}
-                                          </Badge>
-                                          <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="opacity-0 group-hover:opacity-100"
-                                            onClick={(e) => e.stopPropagation()}
-                                          >
-                                            <MoreHorizontal className="h-4 w-4" />
-                                          </Button>
-                                        </div>
-                                        <div>
-                                          <h3
-                                            className={`text-sm leading-snug ${isDone ? "text-muted-foreground line-through" : ""}`}
-                                          >
-                                            {task.content}
-                                          </h3>
-                                          {task.description && (
-                                            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                                              {task.description}
-                                            </p>
-                                          )}
-                                        </div>
-                                        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                            {task.description && (
-                                              <AlignLeft className="h-3.5 w-3.5" />
-                                            )}
-                                            {task.dueDate && (
-                                              <span className="flex items-center gap-1">
-                                                <CalendarDays className="h-3.5 w-3.5" />
-                                                {new Date(
-                                                  `${task.dueDate}T00:00`,
-                                                ).toLocaleDateString("pt-BR", {
-                                                  day: "2-digit",
-                                                  month: "short",
-                                                })}
-                                              </span>
-                                            )}
-                                          </div>
-                                          {taskAssignees.length > 0 && (
-                                            <div className="flex items-center -space-x-2 [&>[data-avatar]]:ring-2 [&>[data-avatar]]:ring-[var(--card-bg)]">
-                                              {taskAssignees
-                                                .slice(0, 3)
-                                                .map((person) => (
-                                                  <span key={person.id} title={person.name}>
-                                                    <Avatar
-                                                      border
-                                                      size="xs"
-                                                      src={person.photoURL || null}
-                                                      alt={person.name}
-                                                      initials={initials(person.name)}
-                                                    />
-                                                  </span>
-                                                ))}
-                                              {taskAssignees.length > 3 && (
-                                                <span
-                                                  title={taskAssignees
-                                                    .slice(3)
-                                                    .map((person) => person.name)
-                                                    .join(", ")}
-                                                  className="flex size-6 items-center justify-center rounded-full border bg-muted text-[9px] font-semibold ring-2 ring-[var(--card-bg)]"
+                                            <ContextMenuTrigger>
+                                              <Card
+                                                onClick={() => openTask(task)}
+                                                className={`group cursor-pointer rounded-xl border-border/70 p-3 bg-[var(--card-bg)] shadow-sm transition-all hover:border-[var(--accent-color)] hover:shadow-md ${
+                                                  taskSnapshot.isDragging
+                                                    ? "rotate-[1deg] ring-2 ring-primary/30"
+                                                    : ""
+                                                }`}
+                                              >
+                                                <div className="bg-green-900 h-2 w-5 rounded-xs mt-2 -mb-2"></div>
+                                                <div className="flex flex-row gap-2 items-center">
+                                                  <div
+                                                    className="min-h-3.5 min-w-3.5 rounded-full hidden border opacity-0 transition-all ease duration-300 translate-x-5 group-hover:translate-x-0 group-hover:flex group-hover:opacity-100 hover:bg-white"
+                                                    onClick={(e) =>
+                                                      e.stopPropagation()
+                                                    }
+                                                  />
+                                                  <h3
+                                                    className={`text-sm leading-snug relative transition-all ease duration-300 group-hover:translate-x-0 ${isDone ? "text-muted-foreground" : ""}`}
+                                                  >
+                                                    {task.content}
+                                                  </h3>
+                                                </div>
+                                                <div className="w-full p-2 rounded-sm bg-[var(--bg-app)]">
+                                                  {task.description && (
+                                                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                                      {task.description}
+                                                    </p>
+                                                  )}
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                                                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                    <Badge
+                                                      variant="outline"
+                                                      className={`rounded-full text-[10px] ${priorityStyle(task.priority)} ${isDone ? "opacity-70" : ""}`}
+                                                    >
+                                                      {task.priority === "high"
+                                                        ? "Alta"
+                                                        : task.priority ===
+                                                            "low"
+                                                          ? "Baixa"
+                                                          : "Média"}
+                                                    </Badge>
+
+                                                    {task.description && (
+                                                      <AlignLeft className="h-3.5 w-3.5" />
+                                                    )}
+                                                    {task.dueDate && (
+                                                      <span className="flex items-center gap-1">
+                                                        <CalendarDays className="h-3.5 w-3.5" />
+                                                        {new Date(
+                                                          `${task.dueDate}T00:00`,
+                                                        ).toLocaleDateString(
+                                                          "pt-BR",
+                                                          {
+                                                            day: "2-digit",
+                                                            month: "short",
+                                                          },
+                                                        )}
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  {taskAssignees.length > 0 && (
+                                                    <div className="flex items-center -space-x-2 [&>[data-avatar]]:ring-2 [&>[data-avatar]]:ring-[var(--card-bg)]">
+                                                      {taskAssignees
+                                                        .slice(0, 3)
+                                                        .map((person) => (
+                                                          <span
+                                                            key={person.id}
+                                                            title={person.name}
+                                                          >
+                                                            <Avatar
+                                                              border
+                                                              size="xs"
+                                                              src={
+                                                                person.photoURL ||
+                                                                null
+                                                              }
+                                                              alt={person.name}
+                                                              initials={initials(
+                                                                person.name,
+                                                              )}
+                                                            />
+                                                          </span>
+                                                        ))}
+                                                      {taskAssignees.length >
+                                                        3 && (
+                                                        <span
+                                                          title={taskAssignees
+                                                            .slice(3)
+                                                            .map(
+                                                              (person) =>
+                                                                person.name,
+                                                            )
+                                                            .join(", ")}
+                                                          className="flex size-6 items-center justify-center rounded-full border bg-muted text-[9px] font-semibold ring-2 ring-[var(--card-bg)]"
+                                                        >
+                                                          +
+                                                          {taskAssignees.length -
+                                                            3}
+                                                        </span>
+                                                      )}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              </Card>
+                                            </ContextMenuTrigger>
+
+                                            <ContextMenuContent className="w-52">
+                                              <ContextMenuItem
+                                                onClick={() => openTask(task)}
+                                              >
+                                                Editar
+                                              </ContextMenuItem>
+                                              <ContextMenuItem>
+                                                Mover
+                                              </ContextMenuItem>
+
+                                              <ContextMenuSeparator />
+
+                                              {!isConfirmingTask ? (
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  className="w-full justify-start text-rose-500 hover:text-rose-500"
+                                                  onClick={() =>
+                                                    setConfirmTaskId(task.id)
+                                                  }
                                                 >
-                                                  +{taskAssignees.length - 3}
-                                                </span>
+                                                  <Trash2 className="h-4 w-4" />
+                                                  Deletar
+                                                </Button>
+                                              ) : (
+                                                <>
+                                                  <ConfirmDelete
+                                                    disabled={isDeletingTask}
+                                                    onCancel={() =>
+                                                      setConfirmTaskId(null)
+                                                    }
+                                                    onConfirm={() =>
+                                                      handleDeleteTask(task.id)
+                                                    }
+                                                  />
+                                                  {deleteError && (
+                                                    <p className="px-2 pb-2 text-xs font-medium text-rose-500">
+                                                      {deleteError}
+                                                    </p>
+                                                  )}
+                                                </>
                                               )}
-                                            </div>
-                                          )}
+                                            </ContextMenuContent>
+                                          </ContextMenu>
                                         </div>
-                                      </Card>
-                                    )}
+                                      );
+                                    }}
                                   </Draggable>
                                 );
                               })}
                               {drop.placeholder}
-                              <button
+                              <Button
                                 onClick={() => addTask(column.id)}
-                                className="mt-1 flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                                variant="ghost"
                               >
                                 <Plus className="h-4 w-4" /> Adicionar tarefa
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </Droppable>
@@ -440,12 +663,9 @@ export function TrelloBoard({
                 );
               })}
               {provided.placeholder}
-              <button
-                onClick={addColumn}
-                className="flex h-12 w-[300px] shrink-0 items-center gap-2 rounded-xl border border-dashed border-border px-4 text-sm text-muted-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
-              >
+              <Button onClick={addColumn} variant="secondary" className="">
                 <Plus className="h-4 w-4" /> Adicionar lista
-              </button>
+              </Button>
             </div>
           )}
         </Droppable>
@@ -586,35 +806,36 @@ export function TrelloBoard({
                       Responsáveis
                     </Label>
                     <div className="grid grid-cols-2">
-                        {selectedAssignees.length > 0 ? (
-                          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                            {selectedAssignees.slice(0, 3).map((person) => (
-                              <Link
-                                key={person.id}
-                                to="/profile"
-                                className="flex items-center gap-1 rounded-full text-[10px] font-medium transition-transform hover:scale-[1.1]"
-                              >
-                                <Avatar
-                                  size="xs"
-                                  src={person.photoURL || null}
-                                  alt={person.name}
-                                  initials={initials(person.name)}
-                                />
-                              </Link>
-                            ))}
-                            {selectedAssignees.length > 3 && (
-                              <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                                +{selectedAssignees.length - 3}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-[var(--text-secondary)]">
-                            
-                          </span>
-                        )}
-                          
-                      <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
+                      {selectedAssignees.length > 0 ? (
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                          {selectedAssignees.slice(0, 3).map((person) => (
+                            <Link
+                              key={person.id}
+                              to="/profile"
+                              className="flex items-center gap-1 rounded-full text-[10px] font-medium transition-transform hover:scale-[1.1]"
+                            >
+                              <Avatar
+                                size="xs"
+                                src={person.photoURL || null}
+                                alt={person.name}
+                                initials={initials(person.name)}
+                              />
+                            </Link>
+                          ))}
+                          {selectedAssignees.length > 3 && (
+                            <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                              +{selectedAssignees.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-secondary)]"></span>
+                      )}
+
+                      <Popover
+                        open={assigneeOpen}
+                        onOpenChange={setAssigneeOpen}
+                      >
                         <PopoverTrigger
                           render={
                             <Button
@@ -629,111 +850,119 @@ export function TrelloBoard({
                           }
                         >
                           <Plus />
-                      </PopoverTrigger>
-                        
-                      <PopoverContent
-                        align="start"
-                        className="
+                        </PopoverTrigger>
+
+                        <PopoverContent
+                          align="start"
+                          className="
                           z-[120] w-[min(20rem,calc(100vw-2rem))]
                           rounded-xl border-[var(--border-color)]
                           bg-[var(--card-bg)] p-2
                           text-[var(--text-primary)] shadow-xl
                         "
-                      >
-                        
-                        <div className="relative">
-                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                          <Input
-                            value={assigneeSearch}
-                            onChange={(event) =>
-                              setAssigneeSearch(event.target.value)
-                            }
-                            placeholder="Buscar pessoa..."
-                            className="h-9 pl-8 text-xs" 
-                          />
-                        </div>
+                        >
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              value={assigneeSearch}
+                              onChange={(event) =>
+                                setAssigneeSearch(event.target.value)
+                              }
+                              placeholder="Buscar pessoa..."
+                              className="h-9 pl-8 text-xs"
+                            />
+                          </div>
 
-                        <div className="max-h-64 overflow-y-auto" data-lenis-prevent>
-                          {filteredUsers.length === 0 && (
-                            <p className="px-2 py-4 text-center text-xs text-[var(--text-secondary)]">
-                              Nenhuma pessoa encontrada.
-                            </p>
-                          )}
-                          {filteredUsers.map((person) => {
-                            const isSelected = draftAssigneeIds.includes(
-                              person.id,
-                            );
+                          <div
+                            className="max-h-64 overflow-y-auto"
+                            data-lenis-prevent
+                          >
+                            {filteredUsers.length === 0 && (
+                              <p className="px-2 py-4 text-center text-xs text-[var(--text-secondary)]">
+                                Nenhuma pessoa encontrada.
+                              </p>
+                            )}
+                            {filteredUsers.map((person) => {
+                              const isSelected = draftAssigneeIds.includes(
+                                person.id,
+                              );
 
-                            return (
-                              <button
-                                key={person.id}
-                                type="button"
-                                aria-pressed={isSelected}
-                                onClick={() => toggleAssignee(person.id)}
-                                className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors ${
-                                  isSelected
-                                    ? "bg-[var(--accent-color)]/10"
-                                    : "hover:bg-[var(--accent-color)]/5"
-                                }`}
-                              >
-                                <Avatar
-                                  size="xs"
-                                  border
-                                  src={person.photoURL || null}
-                                  alt={person.name}
-                                  initials={initials(person.name)}
-                                />
-                                <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                                  {person.name}
-                                </span>
-                                <span
-                                  className={`flex size-4 shrink-0 items-center justify-center rounded border ${
+                              return (
+                                <button
+                                  key={person.id}
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  onClick={() => toggleAssignee(person.id)}
+                                  className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors ${
                                     isSelected
-                                      ? "border-[var(--accent-color)] bg-[var(--accent-color)] text-white"
-                                      : "border-[var(--border-color)]"
+                                      ? "bg-[var(--accent-color)]/10"
+                                      : "hover:bg-[var(--accent-color)]/5"
                                   }`}
                                 >
-                                  {isSelected && <Check size={11} />}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                                  <Avatar
+                                    size="xs"
+                                    border
+                                    src={person.photoURL || null}
+                                    alt={person.name}
+                                    initials={initials(person.name)}
+                                  />
+                                  <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                                    {person.name}
+                                  </span>
+                                  <span
+                                    className={`flex size-4 shrink-0 items-center justify-center rounded border ${
+                                      isSelected
+                                        ? "border-[var(--accent-color)] bg-[var(--accent-color)] text-white"
+                                        : "border-[var(--border-color)]"
+                                    }`}
+                                  >
+                                    {isSelected && <Check size={11} />}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
 
-                        <div className="border-t border-[var(--border-color)] pt-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-full text-xs text-[var(--text-secondary)] hover:text-rose-500"
-                            disabled={draftAssigneeIds.length === 0}
-                            onClick={clearAssignees}
-                          >
-                            Limpar responsáveis
-                          </Button>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                          <div className="border-t border-[var(--border-color)] pt-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-full text-xs text-[var(--text-secondary)] hover:text-rose-500"
+                              disabled={draftAssigneeIds.length === 0}
+                              onClick={clearAssignees}
+                            >
+                              Limpar responsáveis
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                     </div>
-                    
+
                     <p className="text-[10px] text-[var(--text-secondary)]">
                       Selecione uma ou mais pessoas.
                     </p>
                   </div>
 
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="task-content"
-                    className="text-xs font-semibold text-[var(--text-secondary)]"
-                  >
-                    Label
-                  </Label>
-                  <div className="flex flex-row wrap gap-2">
-                    <div className="bg-green-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Green</div>
-                    <div className="bg-red-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Red</div>
-                    <div className="bg-yellow-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">Yellow</div>
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="task-content"
+                      className="text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      Label
+                    </Label>
+                    <div className="flex flex-row wrap gap-2">
+                      <div className="bg-green-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">
+                        Green
+                      </div>
+                      <div className="bg-red-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">
+                        Red
+                      </div>
+                      <div className="bg-yellow-900 h-5 w-10 px-5 text-xs rounded-xs flex justify-center items-center">
+                        Yellow
+                      </div>
+                    </div>
                   </div>
-                </div>
 
                   {/* Prazo */}
                   <div className="space-y-2">
